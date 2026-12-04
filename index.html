@@ -265,11 +265,11 @@
     <div class="top-grid">
       <!-- 左側：圖片上傳與原圖預覽 -->
       <div class="card">
-        <div class="drop-zone" id="drop-zone">
+        <label class="drop-zone" id="drop-zone" for="file-input">
           <strong>點擊選擇圖片或拖曳至此</strong>
           <p>支援 JPG、PNG、WebP</p>
-          <input type="file" id="file-input" accept="image/*" hidden />
-        </div>
+        </label>
+        <input type="file" id="file-input" accept="image/*" style="display:none;" />
 
         <div class="preview-box">
           <img id="source-preview" alt="原圖縮圖預覽" />
@@ -299,7 +299,7 @@
           <div class="control-item">
             <div class="control-header">
               <span>亮度微調</span>
-              <span id="val-brightness">0</span>
+              <span id="val-brightness">0.00</span>
             </div>
             <input type="range" id="ctrl-brightness" min="-0.4" max="0.4" step="0.02" value="0" />
           </div>
@@ -347,117 +347,320 @@
     </div>
   </div>
 
-  <canvas id="work-canvas" hidden></canvas>
-
   <script>
-    // 嚴格限定使用您指定的符號集（由低密度到高密度排列）
-    const DENSITY_RAMP = [
-      " ", ".", ":", "-", "_", "=", "+", "*", "(", ")", "<", ">", "/", "\\", "|", "$", "#", "@", "&"
-    ];
+    document.addEventListener("DOMContentLoaded", function () {
+      // 嚴格限定使用您指定的符號集（由低密度到高密度排列）
+      const DENSITY_RAMP = [
+        " ", ".", ":", "-", "_", "=", "+", "*", "(", ")", "<", ">", "/", "\\", "|", "$", "#", "@", "&"
+      ];
 
-    const fileInput = document.getElementById("file-input");
-    const dropZone = document.getElementById("drop-zone");
-    const sourcePreview = document.getElementById("source-preview");
-    const sampleBtn = document.getElementById("sample-btn");
+      const fileInput = document.getElementById("file-input");
+      const dropZone = document.getElementById("drop-zone");
+      const sourcePreview = document.getElementById("source-preview");
+      const sampleBtn = document.getElementById("sample-btn");
 
-    const ctrlCols = document.getElementById("ctrl-cols");
-    const ctrlContrast = document.getElementById("ctrl-contrast");
-    const ctrlBrightness = document.getElementById("ctrl-brightness");
-    const ctrlEdge = document.getElementById("ctrl-edge");
+      const ctrlCols = document.getElementById("ctrl-cols");
+      const ctrlContrast = document.getElementById("ctrl-contrast");
+      const ctrlBrightness = document.getElementById("ctrl-brightness");
+      const ctrlEdge = document.getElementById("ctrl-edge");
 
-    const valCols = document.getElementById("val-cols");
-    const valContrast = document.getElementById("val-contrast");
-    const valBrightness = document.getElementById("val-brightness");
-    const valEdge = document.getElementById("val-edge");
+      const valCols = document.getElementById("val-cols");
+      const valContrast = document.getElementById("val-contrast");
+      const valBrightness = document.getElementById("val-brightness");
+      const valEdge = document.getElementById("val-edge");
 
-    const optEdge = document.getElementById("opt-edge");
-    const optDither = document.getElementById("opt-dither");
-    const optInvert = document.getElementById("opt-invert");
+      const optEdge = document.getElementById("opt-edge");
+      const optDither = document.getElementById("opt-dither");
+      const optInvert = document.getElementById("opt-invert");
 
-    const asciiViewport = document.getElementById("ascii-viewport");
-    const asciiOutput = document.getElementById("ascii-canvas-text");
-    const statsInfo = document.getElementById("stats-info");
-    const workCanvas = document.getElementById("work-canvas");
-    const ctx = workCanvas.getContext("2d", { willReadFrequently: true });
+      const asciiViewport = document.getElementById("ascii-viewport");
+      const asciiOutput = document.getElementById("ascii-canvas-text");
+      const statsInfo = document.getElementById("stats-info");
 
-    let currentImage = null;
+      // 使用離屏 Canvas 避免 iOS/iPadOS Safari 隱藏元素渲染問題
+      const workCanvas = document.createElement("canvas");
+      const ctx = workCanvas.getContext("2d", { willReadFrequently: true });
 
-    // 綁定上傳事件
-    dropZone.addEventListener("click", () => fileInput.click());
-    dropZone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      dropZone.classList.add("dragover");
-    });
-    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
-    dropZone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      dropZone.classList.remove("dragover");
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        loadFile(e.dataTransfer.files[0]);
+      let currentImage = null;
+
+      // 拖曳上傳支援
+      dropZone.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+      dropZone.addEventListener("dragleave", function () {
+        dropZone.classList.remove("dragover");
+      });
+      dropZone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        dropZone.classList.remove("dragover");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      fileInput.addEventListener("change", function (e) {
+        if (e.target.files && e.target.files[0]) {
+          loadFile(e.target.files[0]);
+        }
+      });
+
+      function loadFile(file) {
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const img = new Image();
+          img.onload = function () {
+            currentImage = img;
+            sourcePreview.src = ev.target.result;
+            generateAscii();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
       }
-    });
-    fileInput.addEventListener("change", (e) => {
-      if (e.target.files && e.target.files[0]) {
-        loadFile(e.target.files[0]);
-      }
-    });
 
-    function loadFile(file) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
+      // 產生內建測試圖（包含漸層球體與斜線幾何）
+      function loadSampleImage() {
+        const tempCanvas = document.createElement("canvas");
+        tempCanvas.width = 400;
+        tempCanvas.height = 300;
+        const tctx = tempCanvas.getContext("2d");
+
+        const bgGrad = tctx.createLinearGradient(0, 0, 400, 300);
+        bgGrad.addColorStop(0, "#10141f");
+        bgGrad.addColorStop(1, "#2a3447");
+        tctx.fillStyle = bgGrad;
+        tctx.fillRect(0, 0, 400, 300);
+
+        const sphereGrad = tctx.createRadialGradient(165, 115, 15, 200, 150, 105);
+        sphereGrad.addColorStop(0, "#ffffff");
+        sphereGrad.addColorStop(0.35, "#cbd5e1");
+        sphereGrad.addColorStop(0.75, "#475569");
+        sphereGrad.addColorStop(1, "#090d16");
+        tctx.fillStyle = sphereGrad;
+        tctx.beginPath();
+        tctx.arc(200, 150, 100, 0, Math.PI * 2);
+        tctx.fill();
+
+        tctx.strokeStyle = "#f8fafc";
+        tctx.lineWidth = 5;
+        tctx.beginPath();
+        tctx.ellipse(200, 150, 155, 48, -0.28, 0, Math.PI * 2);
+        tctx.stroke();
+
+        const dataUrl = tempCanvas.toDataURL("image/png");
         const img = new Image();
-        img.onload = () => {
+        img.onload = function () {
           currentImage = img;
-          sourcePreview.src = ev.target.result;
+          sourcePreview.src = dataUrl;
           generateAscii();
         };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
+        img.src = dataUrl;
+      }
 
-    // 產生內建測試圖（包含漸層球體與斜線幾何，方便測試符號表現）
-    function loadSampleImage() {
-      const tempCanvas = document.createElement("canvas");
-      tempCanvas.width = 400;
-      tempCanvas.height = 300;
-      const tctx = tempCanvas.getContext("2d");
+      sampleBtn.addEventListener("click", loadSampleImage);
 
-      // 背景漸層
-      const bgGrad = tctx.createLinearGradient(0, 0, 400, 300);
-      bgGrad.addColorStop(0, "#10141f");
-      bgGrad.addColorStop(1, "#2a3447");
-      tctx.fillStyle = bgGrad;
-      tctx.fillRect(0, 0, 400, 300);
+      // 控制項即時更新
+      [ctrlCols, ctrlContrast, ctrlBrightness, ctrlEdge].forEach(function (el) {
+        el.addEventListener("input", function () {
+          valCols.textContent = ctrlCols.value;
+          valContrast.textContent = parseFloat(ctrlContrast.value).toFixed(2);
+          valBrightness.textContent = parseFloat(ctrlBrightness.value).toFixed(2);
+          valEdge.textContent = parseFloat(ctrlEdge.value).toFixed(2);
+          if (currentImage) generateAscii();
+        });
+      });
 
-      // 立體光影球體
-      const sphereGrad = tctx.createRadialGradient(165, 115, 15, 200, 150, 105);
-      sphereGrad.addColorStop(0, "#ffffff");
-      sphereGrad.addColorStop(0.35, "#cbd5e1");
-      sphereGrad.addColorStop(0.75, "#475569");
-      sphereGrad.addColorStop(1, "#090d16");
-      tctx.fillStyle = sphereGrad;
-      tctx.beginPath();
-      tctx.arc(200, 150, 100, 0, Math.PI * 2);
-      tctx.fill();
+      [optEdge, optDither].forEach(function (el) {
+        el.addEventListener("change", function () {
+          if (currentImage) generateAscii();
+        });
+      });
 
-      // 外環弧線（測試 / \ ( ) < > 邊緣）
-      tctx.strokeStyle = "#f8fafc";
-      tctx.lineWidth = 5;
-      tctx.beginPath();
-      tctx.ellipse(200, 150, 155, 48, -0.28, 0, Math.PI * 2);
-      tctx.stroke();
+      optInvert.addEventListener("change", function () {
+        const inv = optInvert.checked;
+        asciiViewport.style.backgroundColor = inv ? "#ffffff" : "#000000";
+        asciiOutput.style.color = inv ? "#111827" : "#f3f4f6";
+        if (currentImage) generateAscii();
+      });
 
-      const dataUrl = tempCanvas.toDataURL("image/png");
-      const img = new Image();
-      img.onload = () => {
-        currentImage = img;
-        sourcePreview.src = dataUrl;
-        generateAscii();
-      };
-      img.src = dataUrl;
-    }
+      function generateAscii() {
+        if (!currentImage) return;
 
-    sampleBtn.addEventListener("click", loadSampleImage);
+        const cols = parseInt(ctrlCols.value, 10);
+        const aspect = currentImage.height / currentImage.width;
+        const rows = Math.max(1, Math.round(cols * aspect * 0.5));
 
-    // 控制項即時更新
+        workCanvas.width = cols;
+        workCanvas.height = rows;
+        ctx.clearRect(0, 0, cols, rows);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(currentImage, 0, 0, cols, rows);
+
+        const pixels = ctx.getImageData(0, 0, cols, rows).data;
+        const contrast = parseFloat(ctrlContrast.value);
+        const brightness = parseFloat(ctrlBrightness.value);
+        const edgeThreshold = parseFloat(ctrlEdge.value);
+        const useEdge = optEdge.checked;
+        const useDither = optDither.checked;
+        const isInvert = optInvert.checked;
+
+        // 1. 計算正規化灰階矩陣
+        const lumGrid = new Float32Array(cols * rows);
+        for (let i = 0; i < cols * rows; i++) {
+          const r = pixels[i * 4];
+          const g = pixels[i * 4 + 1];
+          const b = pixels[i * 4 + 2];
+          let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          lum = (lum - 0.5) * contrast + 0.5 + brightness;
+          lum = Math.max(0, Math.min(1, lum));
+          if (isInvert) lum = 1 - lum;
+          lumGrid[i] = lum;
+        }
+
+        // 2. Sobel 邊緣方向與強度偵測
+        const edgeCharGrid = new Array(cols * rows).fill(null);
+        if (useEdge) {
+          for (let y = 1; y < rows - 1; y++) {
+            for (let x = 1; x < cols - 1; x++) {
+              const idx = y * cols + x;
+              const gx =
+                -lumGrid[(y - 1) * cols + (x - 1)] + lumGrid[(y - 1) * cols + (x + 1)] +
+                -2 * lumGrid[y * cols + (x - 1)] + 2 * lumGrid[y * cols + (x + 1)] +
+                -lumGrid[(y + 1) * cols + (x - 1)] + lumGrid[(y + 1) * cols + (x + 1)];
+
+              const gy =
+                -lumGrid[(y - 1) * cols + (x - 1)] - 2 * lumGrid[(y - 1) * cols + x] - lumGrid[(y - 1) * cols + (x + 1)] +
+                lumGrid[(y + 1) * cols + (x - 1)] + 2 * lumGrid[(y + 1) * cols + x] + lumGrid[(y + 1) * cols + (x + 1)];
+
+              const mag = Math.sqrt(gx * gx + gy * gy);
+              if (mag > edgeThreshold) {
+                const angle = Math.atan2(gy, gx) * (180 / Math.PI);
+                const absA = Math.abs(angle);
+                if (absA < 22.5 || absA > 157.5) {
+                  edgeCharGrid[idx] = gx > 0 ? ")" : "(";
+                } else if (absA >= 67.5 && absA <= 112.5) {
+                  edgeCharGrid[idx] = gy > 0 ? "_" : "-";
+                } else if ((angle > 22.5 && angle < 67.5) || (angle < -112.5 && angle > -157.5)) {
+                  edgeCharGrid[idx] = "/";
+                } else {
+                  edgeCharGrid[idx] = "\\";
+                }
+              }
+            }
+          }
+        }
+
+        // 3. 映射字元並套用 Floyd-Steinberg 誤差擴散抖動
+        const levels = DENSITY_RAMP.length - 1;
+        const outputLines = [];
+
+        for (let y = 0; y < rows; y++) {
+          let line = "";
+          for (let x = 0; x < cols; x++) {
+            const idx = y * cols + x;
+
+            if (edgeCharGrid[idx]) {
+              line += edgeCharGrid[idx];
+              continue;
+            }
+
+            const oldVal = Math.max(0, Math.min(1, lumGrid[idx]));
+            const rampIdx = Math.round(oldVal * levels);
+            const newVal = rampIdx / levels;
+            line += DENSITY_RAMP[rampIdx];
+
+            if (useDither) {
+              const err = oldVal - newVal;
+              if (x + 1 < cols) lumGrid[idx + 1] += err * (7 / 16);
+              if (y + 1 < rows) {
+                if (x - 1 >= 0) lumGrid[(y + 1) * cols + (x - 1)] += err * (3 / 16);
+                lumGrid[(y + 1) * cols + x] += err * (5 / 16);
+                if (x + 1 < cols) lumGrid[(y + 1) * cols + (x + 1)] += err * (1 / 16);
+              }
+            }
+          }
+          outputLines.push(line);
+        }
+
+        asciiOutput.textContent = outputLines.join("\n");
+        statsInfo.textContent = "尺寸：" + cols + " × " + rows + " 字元（共 " + (cols * rows) + " 符號）";
+      }
+
+      // 複製純文字
+      document.getElementById("btn-copy").addEventListener("click", function () {
+        const text = asciiOutput.textContent;
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(function () {
+          const btn = document.getElementById("btn-copy");
+          const orig = btn.textContent;
+          btn.textContent = "已複製！";
+          setTimeout(function () {
+            btn.textContent = orig;
+          }, 1500);
+        });
+      });
+
+      // 匯出獨立 HTML 檔案（支援雙指放大不跑版）
+      document.getElementById("btn-export").addEventListener("click", function () {
+        const rawText = asciiOutput.textContent;
+        if (!rawText) return;
+
+        const isInvert = optInvert.checked;
+        const bg = isInvert ? "#ffffff" : "#000000";
+        const fg = isInvert ? "#111827" : "#f3f4f6";
+
+        const safeHtmlText = rawText
+          .replace(/&/g, "&")
+          .replace(/</g, "<")
+          .replace(/>/g, ">");
+
+        const exportedHtml = '<!DOCTYPE html>\n' +
+          '<html lang="zh-Hant">\n' +
+          '<head>\n' +
+          '  <meta charset="UTF-8" />\n' +
+          '  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=10.0, user-scalable=yes" />\n' +
+          '  <title>ASCII Art Output</title>\n' +
+          '  <style>\n' +
+          '    html, body {\n' +
+          '      margin: 0;\n' +
+          '      padding: 16px;\n' +
+          '      background-color: ' + bg + ';\n' +
+          '      color: ' + fg + ';\n' +
+          '      touch-action: pan-x pan-y pinch-zoom;\n' +
+          '      -webkit-text-size-adjust: none;\n' +
+          '      text-size-adjust: none;\n' +
+          '    }\n' +
+          '    pre {\n' +
+          '      margin: 0;\n' +
+          '      display: inline-block;\n' +
+          '      min-width: max-content;\n' +
+          '      white-space: pre;\n' +
+          '      font-family: "Courier New", Courier, Consolas, "Liberation Mono", monospace;\n' +
+          '      font-size: 8px;\n' +
+          '      line-height: 8px;\n' +
+          '      letter-spacing: 0px;\n' +
+          '    }\n' +
+          '  </style>\n' +
+          '</head>\n' +
+          '<body><pre>' + safeHtmlText + '</pre></body>\n' +
+          '</html>';
+
+        const blob = new Blob([exportedHtml], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "photo-ascii-art.html";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      });
+
+      // 初始化載入內建測試圖
+      loadSampleImage();
+    });
+  </script>
+</body>
+</html>
