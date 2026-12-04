@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=10.0, user-scalable=yes" />
-  <title>Photo To 特殊符號組合圖案生成器</title>
+  <title>Photo To 特殊符號組合圖案生成器（含彩色預覽）</title>
   <style>
     :root {
       --bg-dark: #0f1115;
@@ -170,6 +170,11 @@
       user-select: none;
     }
 
+    .toggle-label.highlight {
+      color: #60a5fa;
+      font-weight: 600;
+    }
+
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -240,7 +245,6 @@
       gap: 6px;
     }
 
-    /* 關鍵修復：pan-x pan-y 讓單指平移順暢，雙指交由 Safari gesturechange 與 touch 事件接管縮放 */
     .ascii-viewport {
       width: 100%;
       height: 68vh;
@@ -289,7 +293,7 @@
 
         <div class="preview-box">
           <img id="source-preview" alt="原圖縮圖預覽" />
-          <button type="button" class="btn-sample" id="sample-btn">載入內建測試人像/幾何圖</button>
+          <button type="button" class="btn-sample" id="sample-btn">載入內建測試彩色幾何圖</button>
         </div>
       </div>
 
@@ -301,7 +305,7 @@
               <span>輸出寬度（字元數）</span>
               <span id="val-cols">130</span>
             </div>
-            <input type="range" id="ctrl-cols" min="40" max="260" value="130" />
+            <input type="range" id="ctrl-cols" min="40" max="240" value="130" />
           </div>
 
           <div class="control-item">
@@ -330,6 +334,10 @@
         </div>
 
         <div class="toggles">
+          <label class="toggle-label highlight">
+            <input type="checkbox" id="opt-color" checked />
+            彩色預覽（保留原圖 RGB 色彩）
+          </label>
           <label class="toggle-label">
             <input type="checkbox" id="opt-edge" checked />
             Sobel 邊緣方向符號 (\ / | _ - ( ) < >)
@@ -340,13 +348,13 @@
           </label>
           <label class="toggle-label">
             <input type="checkbox" id="opt-invert" />
-            反轉明暗（白底黑字）
+            反轉明暗（白底模式）
           </label>
         </div>
 
         <div class="actions">
           <button type="button" id="btn-copy">複製純文字圖案</button>
-          <button type="button" class="btn-export" id="btn-export">匯出獨立 HTML（支援雙指放大不跑版）</button>
+          <button type="button" class="btn-export" id="btn-export">匯出獨立 HTML（含彩色與雙指縮放）</button>
         </div>
       </div>
     </div>
@@ -390,6 +398,7 @@
       const valBrightness = document.getElementById("val-brightness");
       const valEdge = document.getElementById("val-edge");
 
+      const optColor = document.getElementById("opt-color");
       const optEdge = document.getElementById("opt-edge");
       const optDither = document.getElementById("opt-dither");
       const optInvert = document.getElementById("opt-invert");
@@ -403,6 +412,8 @@
       const ctx = workCanvas.getContext("2d", { willReadFrequently: true });
 
       let currentImage = null;
+      let latestPlainText = "";
+      let latestColoredHtml = "";
 
       // ==========================================
       // iPadOS / iOS Safari + 觸控螢幕雙指縮放引擎
@@ -421,7 +432,6 @@
         asciiOutput.style.lineHeight = currentFontSize.toFixed(2) + "px";
         zoomLabel.textContent = Math.round((currentFontSize / BASE_FONT_SIZE) * 100) + "%";
 
-        // 維持雙指中心位置不偏移
         if (typeof centerX === "number" && typeof centerY === "number") {
           const rect = asciiViewport.getBoundingClientRect();
           const offsetX = centerX - rect.left;
@@ -431,7 +441,6 @@
         }
       }
 
-      // 1. iPadOS / iOS Safari 原生雙指手勢事件 (gesturestart / gesturechange)
       asciiViewport.addEventListener("gesturestart", function (e) {
         e.preventDefault();
         gestureStartFontSize = currentFontSize;
@@ -446,7 +455,6 @@
         e.preventDefault();
       }, { passive: false });
 
-      // 2. 標準雙指觸控距離計算（相容非 Safari 裝置）
       function getTouchDistance(t1, t2) {
         const dx = t1.clientX - t2.clientX;
         const dy = t1.clientY - t2.clientY;
@@ -489,7 +497,7 @@
       });
 
       // ==========================================
-      // 圖片載入與 ASCII 轉換演算法
+      // 圖片載入與彩色/單色 ASCII 轉換演算法
       // ==========================================
       dropZone.addEventListener("dragover", function (e) {
         e.preventDefault();
@@ -526,6 +534,7 @@
         reader.readAsDataURL(file);
       }
 
+      // 內建彩色星球光環測試圖
       function loadSampleImage() {
         const tempCanvas = document.createElement("canvas");
         tempCanvas.width = 400;
@@ -533,23 +542,29 @@
         const tctx = tempCanvas.getContext("2d");
 
         const bgGrad = tctx.createLinearGradient(0, 0, 400, 300);
-        bgGrad.addColorStop(0, "#10141f");
-        bgGrad.addColorStop(1, "#2a3447");
+        bgGrad.addColorStop(0, "#090d16");
+        bgGrad.addColorStop(1, "#1e293b");
         tctx.fillStyle = bgGrad;
         tctx.fillRect(0, 0, 400, 300);
 
+        // 彩色光影星球
         const sphereGrad = tctx.createRadialGradient(165, 115, 15, 200, 150, 105);
-        sphereGrad.addColorStop(0, "#ffffff");
-        sphereGrad.addColorStop(0.35, "#cbd5e1");
-        sphereGrad.addColorStop(0.75, "#475569");
-        sphereGrad.addColorStop(1, "#090d16");
+        sphereGrad.addColorStop(0, "#fef08a");
+        sphereGrad.addColorStop(0.3, "#38bdf8");
+        sphereGrad.addColorStop(0.7, "#6366f1");
+        sphereGrad.addColorStop(1, "#1e1b4b");
         tctx.fillStyle = sphereGrad;
         tctx.beginPath();
         tctx.arc(200, 150, 100, 0, Math.PI * 2);
         tctx.fill();
 
-        tctx.strokeStyle = "#f8fafc";
-        tctx.lineWidth = 5;
+        // 霓虹漸層光環
+        const ringGrad = tctx.createLinearGradient(45, 100, 355, 200);
+        ringGrad.addColorStop(0, "#f43f5e");
+        ringGrad.addColorStop(0.5, "#fbbf24");
+        ringGrad.addColorStop(1, "#10b981");
+        tctx.strokeStyle = ringGrad;
+        tctx.lineWidth = 6;
         tctx.beginPath();
         tctx.ellipse(200, 150, 155, 48, -0.28, 0, Math.PI * 2);
         tctx.stroke();
@@ -576,7 +591,7 @@
         });
       });
 
-      [optEdge, optDither].forEach(function (el) {
+      [optColor, optEdge, optDither].forEach(function (el) {
         el.addEventListener("change", function () {
           if (currentImage) generateAscii();
         });
@@ -588,6 +603,19 @@
         asciiOutput.style.color = inv ? "#111827" : "#f3f4f6";
         if (currentImage) generateAscii();
       });
+
+      function escapeHtmlChar(ch) {
+        if (ch === "&") return "&";
+        if (ch === "<") return "<";
+        if (ch === ">") return ">";
+        return ch;
+      }
+
+      function adjustChannel(val, contrast, brightness) {
+        let v = val / 255;
+        v = (v - 0.5) * contrast + 0.5 + brightness;
+        return Math.round(Math.max(0, Math.min(1, v)) * 255);
+      }
 
       function generateAscii() {
         if (!currentImage) return;
@@ -607,6 +635,7 @@
         const contrast = parseFloat(ctrlContrast.value);
         const brightness = parseFloat(ctrlBrightness.value);
         const edgeThreshold = parseFloat(ctrlEdge.value);
+        const useColor = optColor.checked;
         const useEdge = optEdge.checked;
         const useDither = optDither.checked;
         const isInvert = optInvert.checked;
@@ -656,66 +685,110 @@
         }
 
         const levels = DENSITY_RAMP.length - 1;
-        const outputLines = [];
+        const plainLines = [];
+        const htmlLines = [];
 
         for (let y = 0; y < rows; y++) {
-          let line = "";
+          let plainLine = "";
+          let htmlLine = "";
+          let prevColor = "";
+
           for (let x = 0; x < cols; x++) {
             const idx = y * cols + x;
+            let ch = "";
 
             if (edgeCharGrid[idx]) {
-              line += edgeCharGrid[idx];
-              continue;
+              ch = edgeCharGrid[idx];
+            } else {
+              const oldVal = Math.max(0, Math.min(1, lumGrid[idx]));
+              const rampIdx = Math.round(oldVal * levels);
+              const newVal = rampIdx / levels;
+              ch = DENSITY_RAMP[rampIdx];
+
+              if (useDither) {
+                const err = oldVal - newVal;
+                if (x + 1 < cols) lumGrid[idx + 1] += err * (7 / 16);
+                if (y + 1 < rows) {
+                  if (x - 1 >= 0) lumGrid[(y + 1) * cols + (x - 1)] += err * (3 / 16);
+                  lumGrid[(y + 1) * cols + x] += err * (5 / 16);
+                  if (x + 1 < cols) lumGrid[(y + 1) * cols + (x + 1)] += err * (1 / 16);
+                }
+              }
             }
 
-            const oldVal = Math.max(0, Math.min(1, lumGrid[idx]));
-            const rampIdx = Math.round(oldVal * levels);
-            const newVal = rampIdx / levels;
-            line += DENSITY_RAMP[rampIdx];
+            plainLine += ch;
 
-            if (useDither) {
-              const err = oldVal - newVal;
-              if (x + 1 < cols) lumGrid[idx + 1] += err * (7 / 16);
-              if (y + 1 < rows) {
-                if (x - 1 >= 0) lumGrid[(y + 1) * cols + (x - 1)] += err * (3 / 16);
-                lumGrid[(y + 1) * cols + x] += err * (5 / 16);
-                if (x + 1 < cols) lumGrid[(y + 1) * cols + (x + 1)] += err * (1 / 16);
+            if (useColor) {
+              const safeCh = escapeHtmlChar(ch);
+              if (ch === " ") {
+                if (prevColor) {
+                  htmlLine += "</span>";
+                  prevColor = "";
+                }
+                htmlLine += " ";
+              } else {
+                const r = adjustChannel(pixels[idx * 4], contrast, brightness);
+                const g = adjustChannel(pixels[idx * 4 + 1], contrast, brightness);
+                const b = adjustChannel(pixels[idx * 4 + 2], contrast, brightness);
+                const colorStr = "rgb(" + r + "," + g + "," + b + ")";
+
+                // 相鄰同色字元合併同一個 span，大幅提升手機縮放流暢度與減少匯出檔案體積
+                if (colorStr === prevColor) {
+                  htmlLine += safeCh;
+                } else {
+                  if (prevColor) htmlLine += "</span>";
+                  htmlLine += '<span style="color:' + colorStr + '">' + safeCh;
+                  prevColor = colorStr;
+                }
               }
             }
           }
-          outputLines.push(line);
+
+          if (useColor && prevColor) {
+            htmlLine += "</span>";
+          }
+
+          plainLines.push(plainLine);
+          if (useColor) htmlLines.push(htmlLine);
         }
 
-        asciiOutput.textContent = outputLines.join("\n");
-        statsInfo.textContent = "尺寸：" + cols + " × " + rows + " 字元（共 " + (cols * rows) + " 符號）";
+        latestPlainText = plainLines.join("\n");
+
+        if (useColor) {
+          latestColoredHtml = htmlLines.join("\n");
+          asciiOutput.innerHTML = latestColoredHtml;
+        } else {
+          latestColoredHtml = "";
+          asciiOutput.textContent = latestPlainText;
+        }
+
+        statsInfo.textContent = "尺寸：" + cols + " × " + rows + " 字元（" + (useColor ? "彩色模式" : "單色模式") + "）";
       }
 
       document.getElementById("btn-copy").addEventListener("click", function () {
-        const text = asciiOutput.textContent;
-        if (!text) return;
-        navigator.clipboard.writeText(text).then(function () {
+        if (!latestPlainText) return;
+        navigator.clipboard.writeText(latestPlainText).then(function () {
           const btn = document.getElementById("btn-copy");
           const orig = btn.textContent;
-          btn.textContent = "已複製！";
+          btn.textContent = "已複製純文字！";
           setTimeout(function () {
             btn.textContent = orig;
           }, 1500);
         });
       });
 
-      // 匯出獨立 HTML（同步內建 Safari gesturechange 與雙指縮放）
+      // 匯出獨立 HTML（保留彩色或單色外觀，並內建雙指無段縮放）
       document.getElementById("btn-export").addEventListener("click", function () {
-        const rawText = asciiOutput.textContent;
-        if (!rawText) return;
+        if (!latestPlainText) return;
 
         const isInvert = optInvert.checked;
+        const useColor = optColor.checked;
         const bg = isInvert ? "#ffffff" : "#000000";
         const fg = isInvert ? "#111827" : "#f3f4f6";
 
-        const safeHtmlText = rawText
-          .replace(/&/g, "&")
-          .replace(/</g, "<")
-          .replace(/>/g, ">");
+        const bodyContent = useColor
+          ? latestColoredHtml
+          : latestPlainText.replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">");
 
         const exportedHtml = '<!DOCTYPE html>\n' +
           '<html lang="zh-Hant">\n' +
@@ -745,7 +818,7 @@
           '    }\n' +
           '  </style>\n' +
           '</head>\n' +
-          '<body><pre id="art">' + safeHtmlText + '</pre>\n' +
+          '<body><pre id="art">' + bodyContent + '</pre>\n' +
           '<script>\n' +
           '  const art = document.getElementById("art");\n' +
           '  let size = 8, startSize = 8, initDist = null;\n' +
@@ -761,7 +834,7 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = "photo-ascii-art.html";
+        link.download = useColor ? "photo-color-ascii-art.html" : "photo-ascii-art.html";
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
