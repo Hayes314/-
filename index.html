@@ -195,12 +195,17 @@
       background-color: var(--accent-hover);
     }
 
-    button.btn-sample {
+    button.btn-sample, button.btn-zoom {
       background-color: #2d333f;
     }
 
-    button.btn-sample:hover {
+    button.btn-sample:hover, button.btn-zoom:hover {
       background-color: #3b4252;
+    }
+
+    button.btn-zoom {
+      padding: 4px 10px;
+      font-size: 0.82rem;
     }
 
     button.btn-export {
@@ -221,23 +226,31 @@
 
     .output-meta {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       font-size: 0.82rem;
       color: var(--text-muted);
     }
 
-    /* 關鍵防變形區塊：允許雙指放大與橫向/縱向平移，嚴禁自動換行 */
+    .zoom-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 輸出視窗：單指自由平移捲動，雙指由 JS 精準無段縮放字體大小，完全不跑版 */
     .ascii-viewport {
       width: 100%;
-      max-height: 72vh;
+      height: 68vh;
       overflow: auto;
-      touch-action: pan-x pan-y pinch-zoom;
       -webkit-overflow-scrolling: touch;
       background-color: #000000;
       border: 1px solid var(--border-color);
       border-radius: 10px;
       padding: 16px;
+      position: relative;
     }
 
     #ascii-canvas-text {
@@ -338,8 +351,14 @@
     <!-- 下方：符號圖案輸出區 -->
     <div class="output-section">
       <div class="output-meta">
-        <span>提示：手機瀏覽時可直接使用雙指放大檢視細節，排版不會自動換行變形。</span>
         <span id="stats-info">尺寸：0 × 0 字元</span>
+        <div class="zoom-controls">
+          <span>圖案縮放（可直接雙指捏合）：</span>
+          <button type="button" class="btn-zoom" id="zoom-out">－</button>
+          <span id="zoom-label" style="font-family: monospace; min-width: 44px; text-align: center;">100%</span>
+          <button type="button" class="btn-zoom" id="zoom-in">＋</button>
+          <button type="button" class="btn-zoom" id="zoom-reset">重設</button>
+        </div>
       </div>
       <div class="ascii-viewport" id="ascii-viewport">
         <pre id="ascii-canvas-text"></pre>
@@ -349,7 +368,6 @@
 
   <script>
     document.addEventListener("DOMContentLoaded", function () {
-      // 嚴格限定使用您指定的符號集（由低密度到高密度排列）
       const DENSITY_RAMP = [
         " ", ".", ":", "-", "_", "=", "+", "*", "(", ")", "<", ">", "/", "\\", "|", "$", "#", "@", "&"
       ];
@@ -376,14 +394,71 @@
       const asciiViewport = document.getElementById("ascii-viewport");
       const asciiOutput = document.getElementById("ascii-canvas-text");
       const statsInfo = document.getElementById("stats-info");
+      const zoomLabel = document.getElementById("zoom-label");
 
-      // 使用離屏 Canvas 避免 iOS/iPadOS Safari 隱藏元素渲染問題
       const workCanvas = document.createElement("canvas");
       const ctx = workCanvas.getContext("2d", { willReadFrequently: true });
 
       let currentImage = null;
 
-      // 拖曳上傳支援
+      // ==========================================
+      // 雙指捏合無段縮放引擎 (支援 iPad/iPhone Safari)
+      // ==========================================
+      const BASE_FONT_SIZE = 8; // 基準字級 8px
+      let currentFontSize = BASE_FONT_SIZE;
+      let initialPinchDistance = null;
+      let initialFontSize = BASE_FONT_SIZE;
+
+      function applyZoom(newSize) {
+        currentFontSize = Math.max(2, Math.min(48, newSize));
+        asciiOutput.style.fontSize = currentFontSize.toFixed(2) + "px";
+        asciiOutput.style.lineHeight = currentFontSize.toFixed(2) + "px";
+        const pct = Math.round((currentFontSize / BASE_FONT_SIZE) * 100);
+        zoomLabel.textContent = pct + "%";
+      }
+
+      function getTouchDistance(t1, t2) {
+        const dx = t1.clientX - t2.clientX;
+        const dy = t1.clientY - t2.clientY;
+        return Math.sqrt(dx * dx + dy * dy);
+      }
+
+      asciiViewport.addEventListener("touchstart", function (e) {
+        if (e.touches.length === 2) {
+          e.preventDefault(); // 防止整個網頁跟著縮放，只縮放圖案本身
+          initialPinchDistance = getTouchDistance(e.touches[0], e.touches[1]);
+          initialFontSize = currentFontSize;
+        }
+      }, { passive: false });
+
+      asciiViewport.addEventListener("touchmove", function (e) {
+        if (e.touches.length === 2 && initialPinchDistance) {
+          e.preventDefault();
+          const currentDist = getTouchDistance(e.touches[0], e.touches[1]);
+          const scale = currentDist / initialPinchDistance;
+          applyZoom(initialFontSize * scale);
+        }
+      }, { passive: false });
+
+      asciiViewport.addEventListener("touchend", function (e) {
+        if (e.touches.length < 2) {
+          initialPinchDistance = null;
+        }
+      });
+
+      document.getElementById("zoom-in").addEventListener("click", function () {
+        applyZoom(currentFontSize * 1.25);
+      });
+      document.getElementById("zoom-out").addEventListener("click", function () {
+        applyZoom(currentFontSize * 0.8);
+      });
+      document.getElementById("zoom-reset").addEventListener("click", function () {
+        applyZoom(BASE_FONT_SIZE);
+      });
+
+      // ==========================================
+      // 圖片載入與 ASCII 轉換演算法
+      // ==========================================
       dropZone.addEventListener("dragover", function (e) {
         e.preventDefault();
         dropZone.classList.add("dragover");
@@ -419,7 +494,6 @@
         reader.readAsDataURL(file);
       }
 
-      // 產生內建測試圖（包含漸層球體與斜線幾何）
       function loadSampleImage() {
         const tempCanvas = document.createElement("canvas");
         tempCanvas.width = 400;
@@ -460,7 +534,6 @@
 
       sampleBtn.addEventListener("click", loadSampleImage);
 
-      // 控制項即時更新
       [ctrlCols, ctrlContrast, ctrlBrightness, ctrlEdge].forEach(function (el) {
         el.addEventListener("input", function () {
           valCols.textContent = ctrlCols.value;
@@ -506,7 +579,6 @@
         const useDither = optDither.checked;
         const isInvert = optInvert.checked;
 
-        // 1. 計算正規化灰階矩陣
         const lumGrid = new Float32Array(cols * rows);
         for (let i = 0; i < cols * rows; i++) {
           const r = pixels[i * 4];
@@ -519,7 +591,6 @@
           lumGrid[i] = lum;
         }
 
-        // 2. Sobel 邊緣方向與強度偵測
         const edgeCharGrid = new Array(cols * rows).fill(null);
         if (useEdge) {
           for (let y = 1; y < rows - 1; y++) {
@@ -552,7 +623,6 @@
           }
         }
 
-        // 3. 映射字元並套用 Floyd-Steinberg 誤差擴散抖動
         const levels = DENSITY_RAMP.length - 1;
         const outputLines = [];
 
@@ -588,7 +658,6 @@
         statsInfo.textContent = "尺寸：" + cols + " × " + rows + " 字元（共 " + (cols * rows) + " 符號）";
       }
 
-      // 複製純文字
       document.getElementById("btn-copy").addEventListener("click", function () {
         const text = asciiOutput.textContent;
         if (!text) return;
@@ -602,7 +671,7 @@
         });
       });
 
-      // 匯出獨立 HTML 檔案（支援雙指放大不跑版）
+      // 匯出的獨立 HTML 同樣內建原生雙指縮放支援
       document.getElementById("btn-export").addEventListener("click", function () {
         const rawText = asciiOutput.textContent;
         if (!rawText) return;
@@ -628,7 +697,6 @@
           '      padding: 16px;\n' +
           '      background-color: ' + bg + ';\n' +
           '      color: ' + fg + ';\n' +
-          '      touch-action: pan-x pan-y pinch-zoom;\n' +
           '      -webkit-text-size-adjust: none;\n' +
           '      text-size-adjust: none;\n' +
           '    }\n' +
@@ -658,7 +726,6 @@
         URL.revokeObjectURL(url);
       });
 
-      // 初始化載入內建測試圖
       loadSampleImage();
     });
   </script>
