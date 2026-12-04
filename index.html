@@ -240,11 +240,12 @@
       gap: 6px;
     }
 
-    /* 輸出視窗：單指自由平移捲動，雙指由 JS 精準無段縮放字體大小，完全不跑版 */
+    /* 關鍵修復：pan-x pan-y 讓單指平移順暢，雙指交由 Safari gesturechange 與 touch 事件接管縮放 */
     .ascii-viewport {
       width: 100%;
       height: 68vh;
       overflow: auto;
+      touch-action: pan-x pan-y;
       -webkit-overflow-scrolling: touch;
       background-color: #000000;
       border: 1px solid var(--border-color);
@@ -265,6 +266,8 @@
       color: #f3f4f6;
       -webkit-text-size-adjust: none;
       text-size-adjust: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
   </style>
 </head>
@@ -402,21 +405,48 @@
       let currentImage = null;
 
       // ==========================================
-      // 雙指捏合無段縮放引擎 (支援 iPad/iPhone Safari)
+      // iPadOS / iOS Safari + 觸控螢幕雙指縮放引擎
       // ==========================================
-      const BASE_FONT_SIZE = 8; // 基準字級 8px
+      const BASE_FONT_SIZE = 8;
       let currentFontSize = BASE_FONT_SIZE;
+      let gestureStartFontSize = BASE_FONT_SIZE;
       let initialPinchDistance = null;
-      let initialFontSize = BASE_FONT_SIZE;
 
-      function applyZoom(newSize) {
-        currentFontSize = Math.max(2, Math.min(48, newSize));
+      function applyZoom(newSize, centerX, centerY) {
+        const prevSize = currentFontSize;
+        currentFontSize = Math.max(2, Math.min(60, newSize));
+        const ratio = currentFontSize / prevSize;
+
         asciiOutput.style.fontSize = currentFontSize.toFixed(2) + "px";
         asciiOutput.style.lineHeight = currentFontSize.toFixed(2) + "px";
-        const pct = Math.round((currentFontSize / BASE_FONT_SIZE) * 100);
-        zoomLabel.textContent = pct + "%";
+        zoomLabel.textContent = Math.round((currentFontSize / BASE_FONT_SIZE) * 100) + "%";
+
+        // 維持雙指中心位置不偏移
+        if (typeof centerX === "number" && typeof centerY === "number") {
+          const rect = asciiViewport.getBoundingClientRect();
+          const offsetX = centerX - rect.left;
+          const offsetY = centerY - rect.top;
+          asciiViewport.scrollLeft = (asciiViewport.scrollLeft + offsetX) * ratio - offsetX;
+          asciiViewport.scrollTop = (asciiViewport.scrollTop + offsetY) * ratio - offsetY;
+        }
       }
 
+      // 1. iPadOS / iOS Safari 原生雙指手勢事件 (gesturestart / gesturechange)
+      asciiViewport.addEventListener("gesturestart", function (e) {
+        e.preventDefault();
+        gestureStartFontSize = currentFontSize;
+      }, { passive: false });
+
+      asciiViewport.addEventListener("gesturechange", function (e) {
+        e.preventDefault();
+        applyZoom(gestureStartFontSize * e.scale, e.clientX, e.clientY);
+      }, { passive: false });
+
+      asciiViewport.addEventListener("gestureend", function (e) {
+        e.preventDefault();
+      }, { passive: false });
+
+      // 2. 標準雙指觸控距離計算（相容非 Safari 裝置）
       function getTouchDistance(t1, t2) {
         const dx = t1.clientX - t2.clientX;
         const dy = t1.clientY - t2.clientY;
@@ -425,9 +455,9 @@
 
       asciiViewport.addEventListener("touchstart", function (e) {
         if (e.touches.length === 2) {
-          e.preventDefault(); // 防止整個網頁跟著縮放，只縮放圖案本身
+          e.preventDefault();
           initialPinchDistance = getTouchDistance(e.touches[0], e.touches[1]);
-          initialFontSize = currentFontSize;
+          gestureStartFontSize = currentFontSize;
         }
       }, { passive: false });
 
@@ -436,7 +466,9 @@
           e.preventDefault();
           const currentDist = getTouchDistance(e.touches[0], e.touches[1]);
           const scale = currentDist / initialPinchDistance;
-          applyZoom(initialFontSize * scale);
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          applyZoom(gestureStartFontSize * scale, midX, midY);
         }
       }, { passive: false });
 
@@ -671,7 +703,7 @@
         });
       });
 
-      // 匯出的獨立 HTML 同樣內建原生雙指縮放支援
+      // 匯出獨立 HTML（同步內建 Safari gesturechange 與雙指縮放）
       document.getElementById("btn-export").addEventListener("click", function () {
         const rawText = asciiOutput.textContent;
         if (!rawText) return;
@@ -697,6 +729,7 @@
           '      padding: 16px;\n' +
           '      background-color: ' + bg + ';\n' +
           '      color: ' + fg + ';\n' +
+          '      touch-action: pan-x pan-y;\n' +
           '      -webkit-text-size-adjust: none;\n' +
           '      text-size-adjust: none;\n' +
           '    }\n' +
@@ -712,7 +745,16 @@
           '    }\n' +
           '  </style>\n' +
           '</head>\n' +
-          '<body><pre>' + safeHtmlText + '</pre></body>\n' +
+          '<body><pre id="art">' + safeHtmlText + '</pre>\n' +
+          '<script>\n' +
+          '  const art = document.getElementById("art");\n' +
+          '  let size = 8, startSize = 8, initDist = null;\n' +
+          '  function setSize(s) { size = Math.max(2, Math.min(60, s)); art.style.fontSize = size + "px"; art.style.lineHeight = size + "px"; }\n' +
+          '  document.addEventListener("gesturestart", e => { e.preventDefault(); startSize = size; }, { passive: false });\n' +
+          '  document.addEventListener("gesturechange", e => { e.preventDefault(); setSize(startSize * e.scale); }, { passive: false });\n' +
+          '  document.addEventListener("touchstart", e => { if (e.touches.length === 2) { e.preventDefault(); initDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); startSize = size; } }, { passive: false });\n' +
+          '  document.addEventListener("touchmove", e => { if (e.touches.length === 2 && initDist) { e.preventDefault(); const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); setSize(startSize * (d / initDist)); } }, { passive: false });\n' +
+          '<\/script></body>\n' +
           '</html>';
 
         const blob = new Blob([exportedHtml], { type: "text/html;charset=utf-8" });
