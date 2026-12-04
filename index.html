@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 允許手機雙指自由放大縮小，不鎖定縮放比例 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=10.0, user-scalable=yes" />
+  <title>Photo To 特殊符號組合圖案生成器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: #121212;
+      color: #e0e0e0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .panel {
+      max-width: 720px;
+      margin: 0 auto 16px auto;
+      padding: 16px;
+      background-color: #1e1e1e;
+      border-radius: 10px;
+      border: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    label {
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    input[type="range"] {
+      accent-color: #4caf50;
+    }
+    button {
+      padding: 8px 14px;
+      font-size: 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background-color: #2e7d32;
+      color: #fff;
+      font-weight: 600;
+    }
+    button:hover {
+      background-color: #388e3c;
+    }
+    button.secondary {
+      background-color: #37474f;
+    }
+    button.secondary:hover {
+      background-color: #455a64;
+    }
+
+    /* 關鍵防變形設定：允許雙指縮放與橫向捲動，嚴禁自動換行 */
+    .output-wrapper {
+      width: 100%;
+      overflow: auto;
+      touch-action: pan-x pan-y pinch-zoom;
+      border: 1px solid #333;
+      border-radius: 8px;
+      background-color: #000000;
+      padding: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    #ascii-output {
+      margin: 0;
+      display: inline-block;
+      min-width: max-content;
+      white-space: pre;
+      font-family: "Courier New", Courier, Consolas, monospace;
+      font-size: 8px;
+      line-height: 8px;
+      letter-spacing: 0px;
+      color: #f5f5f5;
+      user-select: all;
+      -webkit-text-size-adjust: none;
+      text-size-adjust: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="panel">
+    <div class="row">
+      <input type="file" id="upload" accept="image/*" />
+    </div>
+
+    <div class="row">
+      <label>
+        寬度字元數: <span id="width-val">120</span>
+        <input type="range" id="width-range" min="40" max="240" value="120" />
+      </label>
+
+      <label>
+        對比度: <span id="contrast-val">1.2</span>
+        <input type="range" id="contrast-range" min="0.5" max="2.5" step="0.1" value="1.2" />
+      </label>
+
+      <label>
+        <input type="checkbox" id="edge-mode" checked />
+        邊緣斜線增強 (\ / | _ - ( ))
+      </label>
+
+      <label>
+        <input type="checkbox" id="invert-mode" />
+        反轉明暗（白底黑字）
+      </label>
+    </div>
+
+    <div class="row">
+      <button id="copy-btn">複製符號文字</button>
+      <button id="export-btn" class="secondary">匯出獨立 HTML（支援雙指放大）</button>
+    </div>
+  </div>
+
+  <div class="output-wrapper" id="wrapper">
+    <pre id="ascii-output">請先選擇一張圖片...</pre>
+  </div>
+
+  <canvas id="canvas" style="display: none;"></canvas>
+
+  <script>
+    // 指定符號集：由深到淺排列（黑底模式下，越密集越亮）
+    const DENSITY_CHARS = [" ", ".", ":", "-", "_", "=", "+", "*", "(", ")", "<", ">", "/", "\\", "|", "$", "#", "@", "&"];
+
+    const uploadInput = document.getElementById("upload");
+    const widthRange = document.getElementById("width-range");
+    const widthVal = document.getElementById("width-val");
+    const contrastRange = document.getElementById("contrast-range");
+    const contrastVal = document.getElementById("contrast-val");
+    const edgeMode = document.getElementById("edge-mode");
+    const invertMode = document.getElementById("invert-mode");
+    const asciiOutput = document.getElementById("ascii-output");
+    const wrapper = document.getElementById("wrapper");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    let loadedImage = null;
+
+    uploadInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          loadedImage = img;
+          renderAscii();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    widthRange.addEventListener("input", () => {
+      widthVal.textContent = widthRange.value;
+      if (loadedImage) renderAscii();
+    });
+
+    contrastRange.addEventListener("input", () => {
+      contrastVal.textContent = contrastRange.value;
+      if (loadedImage) renderAscii();
+    });
+
+    edgeMode.addEventListener("change", () => {
+      if (loadedImage) renderAscii();
+    });
+
+    invertMode.addEventListener("change", () => {
+      const isInvert = invertMode.checked;
+      wrapper.style.backgroundColor = isInvert ? "#ffffff" : "#000000";
+      asciiOutput.style.color = isInvert ? "#111111" : "#f5f5f5";
+      if (loadedImage) renderAscii();
+    });
+
+    function renderAscii() {
+      const cols = parseInt(widthRange.value, 10);
+      // 等寬字元高寬比約為 2:1，故高度乘以 0.5 維持原圖比例
+      const aspectRatio = loadedImage.height / loadedImage.width;
+      const rows = Math.max(1, Math.round(cols * aspectRatio * 0.5));
+
+      canvas.width = cols;
+      canvas.height = rows;
+      ctx.drawImage(loadedImage, 0, 0, cols, rows);
+
+      const imgData = ctx.getImageData(0, 0, cols, rows).data;
+      const contrast = parseFloat(contrastRange.value);
+      const isInvert = invertMode.checked;
+      const useEdge = edgeMode.checked;
+
+      // 建立灰階矩陣
+      const gray = new Float32Array(cols * rows);
+      for (let i = 0; i < cols * rows; i++) {
+        const r = imgData[i * 4];
+        const g = imgData[i * 4 + 1];
+        const b = imgData[i * 4 + 2];
+        let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        // 套用對比度
+        lum = (lum - 0.5) * contrast + 0.5;
+        lum = Math.max(0, Math.min(1, lum));
+        if (isInvert) lum = 1 - lum;
+        gray[i] = lum;
+      }
+
+      let result = "";
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const idx = y * cols + x;
+          const lum = gray[idx];
+
+          // Sobel 邊緣方向偵測，匹配 / \ | _ - ( ) < >
+          if (useEdge && x > 0 && x < cols - 1 && y > 0 && y < rows - 1) {
+            const gx =
+              -gray[(y - 1) * cols + (x - 1)] + gray[(y - 1) * cols + (x + 1)] +
+              -2 * gray[y * cols + (x - 1)] + 2 * gray[y * cols + (x + 1)] +
+              -gray[(y + 1) * cols + (x - 1)] + gray[(y + 1) * cols + (x + 1)];
+
+            const gy =
+              -gray[(y - 1) * cols + (x - 1)] - 2 * gray[(y - 1) * cols + x] - gray[(y - 1) * cols + (x + 1)] +
+              gray[(y + 1) * cols + (x - 1)] + 2 * gray[(y + 1) * cols + x] + gray[(y + 1) * cols + (x + 1)];
+
+            const mag = Math.sqrt(gx * gx + gy * gy);
+            if (mag > 0.65) {
+              const angle = Math.atan2(gy, gx) * (180 / Math.PI);
+              const absAngle = Math.abs(angle);
+              if (absAngle < 22.5 || absAngle > 157.5) {
+                result += "|";
+              } else if (absAngle >= 67.5 && absAngle <= 112.5) {
+                result += y > rows / 2 ? "_" : "-";
+              } else if ((angle > 22.5 && angle < 67.5) || (angle < -112.5 && angle > -157.5)) {
+                result += "/";
+              } else {
+                result += "\\";
+              }
+              continue;
+            }
+          }
+
+          const charIdx = Math.floor(lum * (DENSITY_CHARS.length - 1));
+          result += DENSITY_CHARS[charIdx];
+        }
+        result += "\n";
+      }
+
+      asciiOutput.textContent = result;
+    }
+
+    // 複製純文字
+    document.getElementById("copy-btn").addEventListener("click", () => {
+      navigator.clipboard.writeText(asciiOutput.textContent).then(() => {
+        alert("已複製符號圖案到剪貼簿！");
+      });
+    });
+
+    // 匯出為獨立的 HTML 檔案，確保雙指放大完全不跑版
+    document.getElementById("export-btn").addEventListener("click", () => {
+      const content = asciiOutput.textContent;
+      if (!loadedImage) {
+        alert("請先上傳並轉換圖片！");
+        return;
+      }
+      const isInvert = invertMode.checked;
+      const bg = isInvert ? "#ffffff" : "#000000";
+      const fg = isInvert ? "#111111" : "#f5f5f5";
+      const escaped = content
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">");
+
+      const standaloneHtml = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=10.0, user-scalable=yes" />
+  <title>ASCII Art Output</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 12px;
+      background-color: ${bg};
+      color: ${fg};
+      touch-action: pan-x pan-y pinch-zoom;
+      -webkit-text-size-adjust: none;
+      text-size-adjust: none;
+    }
+    pre {
+      margin: 0;
+      display: inline-block;
+      min-width: max-content;
+      white-space: pre;
+      font-family: "Courier New", Courier, Consolas, monospace;
+      font-size: 8px;
+      line-height: 8px;
+      letter-spacing: 0px;
+    }
+  </style>
+</head>
+<body><pre>${escaped}</pre></body>
+</html>`;
+
+      const blob = new Blob([standaloneHtml], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ascii-art.html";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>
