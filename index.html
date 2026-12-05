@@ -2,18 +2,18 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Photo & Video to Symbol / Emoji Studio</title>
 <style>
   :root {
-    --bg: #111215;
-    --panel: rgba(24, 26, 31, 0.92);
-    --border: rgba(255, 255, 255, 0.14);
+    --bg: #0D0E12;
+    --panel: rgba(24, 26, 32, 0.94);
+    --border: rgba(255, 255, 255, 0.16);
     --accent: #3B82F6;
     --accent-hover: #2563EB;
     --text: #F3F4F6;
     --muted: #9CA3AF;
-    --font-mono: 'Courier New', Courier, 'Lucida Console', monospace;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
     --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
   }
 
@@ -27,8 +27,6 @@
   }
 
   html, body {
-    position: fixed;
-    inset: 0;
     width: 100%;
     height: 100%;
     overflow: hidden;
@@ -40,9 +38,10 @@
 
   #previewCanvas {
     position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
     display: block;
     z-index: 1;
     cursor: grab;
@@ -61,9 +60,9 @@
 
   /* Top Bar */
   #topBar {
-    top: max(10px, env(safe-area-inset-top));
-    left: max(10px, env(safe-area-inset-left));
-    right: max(10px, env(safe-area-inset-right));
+    top: 10px;
+    left: 10px;
+    right: 10px;
     height: 46px;
     border-radius: 10px;
     display: flex;
@@ -76,7 +75,6 @@
   .brand {
     font-weight: 700;
     font-size: 13px;
-    letter-spacing: 0.4px;
     color: #FFFFFF;
     white-space: nowrap;
   }
@@ -90,7 +88,7 @@
   }
 
   .badge {
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(0, 0, 0, 0.5);
     border: 1px solid var(--border);
     padding: 3px 7px;
     border-radius: 6px;
@@ -106,7 +104,7 @@
   }
 
   button {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.09);
     border: 1px solid var(--border);
     color: var(--text);
     padding: 6px 9px;
@@ -118,30 +116,22 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    transition: background 0.15s, border-color 0.15s;
     white-space: nowrap;
   }
-  button:hover { background: rgba(255, 255, 255, 0.16); }
+  button:hover { background: rgba(255, 255, 255, 0.18); }
   button:active { transform: scale(0.97); }
-  button.active {
+  button.active, button.primary {
     background: var(--accent);
     border-color: var(--accent);
     color: #FFFFFF;
     font-weight: 600;
   }
-  button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #FFFFFF;
-    font-weight: 600;
-  }
-  button.primary:hover { background: var(--accent-hover); }
 
   /* Video Transport Bar */
   #videoBar {
     display: none;
-    bottom: max(14px, env(safe-area-inset-bottom));
-    left: max(10px, env(safe-area-inset-left));
+    bottom: 14px;
+    left: 10px;
     right: 326px;
     height: 44px;
     border-radius: 10px;
@@ -150,11 +140,7 @@
     gap: 10px;
   }
   #videoBar.visible { display: flex; }
-  #videoSeek {
-    flex: 1;
-    accent-color: var(--accent);
-    cursor: pointer;
-  }
+  #videoSeek { flex: 1; accent-color: var(--accent); cursor: pointer; }
   #videoTime {
     font-family: var(--font-mono);
     font-size: 11px;
@@ -163,12 +149,12 @@
     text-align: right;
   }
 
-  /* Inspector Sidebar (Desktop / Landscape) */
+  /* Inspector Sidebar */
   #sidebar {
-    top: calc(max(10px, env(safe-area-inset-top)) + 54px);
-    right: max(10px, env(safe-area-inset-right));
+    top: 64px;
+    right: 10px;
     width: 306px;
-    max-height: calc(100% - max(10px, env(safe-area-inset-top)) - max(10px, env(safe-area-inset-bottom)) - 64px);
+    max-height: calc(100vh - 74px);
     border-radius: 12px;
     display: flex;
     flex-direction: column;
@@ -178,7 +164,7 @@
   .tabs {
     display: flex;
     border-bottom: 1px solid var(--border);
-    background: rgba(0, 0, 0, 0.3);
+    background: rgba(0, 0, 0, 0.35);
     flex-shrink: 0;
   }
   .tab-btn {
@@ -209,8 +195,8 @@
   .tab-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
 
   .group {
-    background: rgba(0, 0, 0, 0.25);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
     padding: 9px 10px;
     display: flex;
@@ -238,7 +224,7 @@
 
   input[type="text"].custom-input {
     width: 100%;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(0, 0, 0, 0.5);
     border: 1px solid var(--border);
     color: #FFFFFF;
     padding: 6px 8px;
@@ -247,10 +233,6 @@
     font-size: 13px;
     user-select: text;
     -webkit-user-select: text;
-  }
-  input[type="text"].custom-input:focus {
-    outline: none;
-    border-color: var(--accent);
   }
 
   .btn-row {
@@ -272,13 +254,12 @@
     text-align: center;
     padding: 5px 0;
     border-radius: 5px;
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.07);
     border: 1px solid var(--border);
     cursor: pointer;
-    overflow: hidden;
   }
   .g-chip.on {
-    background: rgba(59, 130, 246, 0.25);
+    background: rgba(59, 130, 246, 0.3);
     border-color: var(--accent);
     color: #FFFFFF;
   }
@@ -296,10 +277,10 @@
 
   #zoomHint {
     position: fixed;
-    bottom: max(14px, env(safe-area-inset-bottom));
-    left: max(14px, env(safe-area-inset-left));
+    bottom: 14px;
+    left: 14px;
     z-index: 8;
-    background: rgba(0, 0, 0, 0.65);
+    background: rgba(0, 0, 0, 0.7);
     border: 1px solid var(--border);
     padding: 4px 10px;
     border-radius: 6px;
@@ -307,16 +288,14 @@
     color: var(--muted);
     pointer-events: none;
   }
-  #videoBar.visible ~ #zoomHint {
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px);
-  }
+  #videoBar.visible ~ #zoomHint { bottom: 64px; }
 
   /* Export Modal */
   .modal-bg {
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: rgba(0, 0, 0, 0.78);
+    background: rgba(0, 0, 0, 0.8);
     backdrop-filter: blur(6px);
     display: none;
     align-items: center;
@@ -331,7 +310,7 @@
     border-radius: 12px;
     width: 100%;
     max-width: 560px;
-    max-height: 90%;
+    max-height: 90vh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -389,7 +368,6 @@
     display: none;
   }
 
-  /* Responsive Portrait / Narrow Screen Layout */
   @media (max-width: 768px) {
     .brand span { display: none; }
     #sidebar {
@@ -398,20 +376,17 @@
       left: 0;
       right: 0;
       width: 100%;
-      height: 36%;
-      min-height: 210px;
-      max-height: 270px;
-      padding-bottom: env(safe-area-inset-bottom);
+      height: 235px;
       border-radius: 14px 14px 0 0;
       border-bottom: none;
     }
     #videoBar {
       left: 8px;
       right: 8px;
-      bottom: calc(clamp(210px, 36%, 270px) + 8px);
+      bottom: 242px;
     }
     #zoomHint {
-      bottom: calc(clamp(210px, 36%, 270px) + 8px);
+      bottom: 242px;
       left: 8px;
       right: 8px;
       text-align: center;
@@ -420,9 +395,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    #videoBar.visible ~ #zoomHint {
-      bottom: calc(clamp(210px, 36%, 270px) + 58px);
-    }
+    #videoBar.visible ~ #zoomHint { bottom: 292px; }
   }
 </style>
 </head>
@@ -486,8 +459,8 @@
     </div>
 
     <div class="group">
-      <div class="group-row"><span data-i18n="density">採樣網格寬度 (格數)</span><b id="valDensity">90</b></div>
-      <input type="range" id="rngDensity" min="16" max="220" value="90">
+      <div class="group-row"><span data-i18n="density">採樣網格寬度 (格數)</span><b id="valDensity">80</b></div>
+      <input type="range" id="rngDensity" min="16" max="200" value="80">
     </div>
 
     <div class="group">
@@ -644,79 +617,46 @@
 
   const EMOJI_SETS = {
     full: [
-      { char: '⬛', r: 20, g: 20, b: 24 },
-      { char: '⬜', r: 242, g: 242, b: 245 },
-      { char: '🟥', r: 225, g: 45, b: 55 },
-      { char: '🟧', r: 245, g: 130, b: 35 },
-      { char: '🟨', r: 250, g: 215, b: 45 },
-      { char: '🟩', r: 55, g: 185, b: 85 },
-      { char: '🟦', r: 45, g: 125, b: 235 },
-      { char: '🟪', r: 155, g: 75, b: 210 },
-      { char: '🟫', r: 135, g: 85, b: 55 },
-      { char: '❤️', r: 220, g: 35, b: 60 },
-      { char: '🧡', r: 245, g: 125, b: 40 },
-      { char: '💛', r: 250, g: 210, b: 50 },
-      { char: '💚', r: 60, g: 190, b: 90 },
-      { char: '💙', r: 45, g: 135, b: 235 },
-      { char: '💜', r: 150, g: 80, b: 215 },
-      { char: '🖤', r: 30, g: 30, b: 35 },
-      { char: '🤍', r: 240, g: 240, b: 245 },
-      { char: '🤎', r: 130, g: 80, b: 50 },
-      { char: '☀️', r: 255, g: 205, b: 40 },
-      { char: '🔥', r: 245, g: 105, b: 30 },
-      { char: '💧', r: 65, g: 165, b: 245 },
-      { char: '🌿', r: 65, g: 165, b: 75 },
-      { char: '🌸', r: 245, g: 165, b: 195 },
-      { char: '🍇', r: 125, g: 55, b: 165 },
-      { char: '🍊', r: 245, g: 145, b: 30 },
-      { char: '🍋', r: 245, g: 225, b: 65 },
-      { char: '🍏', r: 125, g: 205, b: 65 },
-      { char: '🫐', r: 55, g: 85, b: 175 },
-      { char: '🌑', r: 45, g: 48, b: 56 },
-      { char: '🌕', r: 245, g: 220, b: 110 },
-      { char: '⭐', r: 250, g: 200, b: 45 },
-      { char: '⚡', r: 250, g: 215, b: 50 },
-      { char: '❄️', r: 175, g: 225, b: 250 },
-      { char: '💎', r: 85, g: 205, b: 245 },
-      { char: '🪵', r: 145, g: 95, b: 60 },
-      { char: '🪨', r: 135, g: 140, b: 148 }
+      { char: '⬛', r: 20, g: 20, b: 24 }, { char: '⬜', r: 242, g: 242, b: 245 },
+      { char: '🟥', r: 225, g: 45, b: 55 }, { char: '🟧', r: 245, g: 130, b: 35 },
+      { char: '🟨', r: 250, g: 215, b: 45 }, { char: '🟩', r: 55, g: 185, b: 85 },
+      { char: '🟦', r: 45, g: 125, b: 235 }, { char: '🟪', r: 155, g: 75, b: 210 },
+      { char: '🟫', r: 135, g: 85, b: 55 }, { char: '❤️', r: 220, g: 35, b: 60 },
+      { char: '🧡', r: 245, g: 125, b: 40 }, { char: '💛', r: 250, g: 210, b: 50 },
+      { char: '💚', r: 60, g: 190, b: 90 }, { char: '💙', r: 45, g: 135, b: 235 },
+      { char: '💜', r: 150, g: 80, b: 215 }, { char: '🖤', r: 30, g: 30, b: 35 },
+      { char: '🤍', r: 240, g: 240, b: 245 }, { char: '🤎', r: 130, g: 80, b: 50 },
+      { char: '☀️', r: 255, g: 205, b: 40 }, { char: '🔥', r: 245, g: 105, b: 30 },
+      { char: '💧', r: 65, g: 165, b: 245 }, { char: '🌿', r: 65, g: 165, b: 75 },
+      { char: '🌸', r: 245, g: 165, b: 195 }, { char: '🍇', r: 125, g: 55, b: 165 },
+      { char: '🍊', r: 245, g: 145, b: 30 }, { char: '🍋', r: 245, g: 225, b: 65 },
+      { char: '🍏', r: 125, g: 205, b: 65 }, { char: '🫐', r: 55, g: 85, b: 175 },
+      { char: '🌑', r: 45, g: 48, b: 56 }, { char: '🌕', r: 245, g: 220, b: 110 },
+      { char: '⭐', r: 250, g: 200, b: 45 }, { char: '⚡', r: 250, g: 215, b: 50 },
+      { char: '❄️', r: 175, g: 225, b: 250 }, { char: '💎', r: 85, g: 205, b: 245 },
+      { char: '🪵', r: 145, g: 95, b: 60 }, { char: '🪨', r: 135, g: 140, b: 148 }
     ],
     hearts: [
-      { char: '🖤', r: 25, g: 25, b: 30 },
-      { char: '🤎', r: 130, g: 80, b: 50 },
-      { char: '❤️', r: 220, g: 35, b: 55 },
-      { char: '🧡', r: 245, g: 125, b: 35 },
-      { char: '💛', r: 250, g: 215, b: 45 },
-      { char: '💚', r: 55, g: 185, b: 85 },
-      { char: '🩵', r: 110, g: 210, b: 245 },
-      { char: '💙', r: 40, g: 120, b: 230 },
-      { char: '💜', r: 150, g: 75, b: 210 },
-      { char: '🩷', r: 245, g: 145, b: 195 },
-      { char: '🩶', r: 145, g: 150, b: 160 },
-      { char: '🤍', r: 245, g: 245, b: 248 }
+      { char: '🖤', r: 25, g: 25, b: 30 }, { char: '🤎', r: 130, g: 80, b: 50 },
+      { char: '❤️', r: 220, g: 35, b: 55 }, { char: '🧡', r: 245, g: 125, b: 35 },
+      { char: '💛', r: 250, g: 215, b: 45 }, { char: '💚', r: 55, g: 185, b: 85 },
+      { char: '🩵', r: 110, g: 210, b: 245 }, { char: '💙', r: 40, g: 120, b: 230 },
+      { char: '💜', r: 150, g: 75, b: 210 }, { char: '🩷', r: 245, g: 145, b: 195 },
+      { char: '🩶', r: 145, g: 150, b: 160 }, { char: '🤍', r: 245, g: 245, b: 248 }
     ],
     squares: [
-      { char: '⬛', r: 20, g: 20, b: 25 },
-      { char: '🟫', r: 135, g: 85, b: 55 },
-      { char: '🟥', r: 225, g: 45, b: 55 },
-      { char: '🟧', r: 245, g: 130, b: 35 },
-      { char: '🟨', r: 250, g: 215, b: 45 },
-      { char: '🟩', r: 55, g: 185, b: 85 },
-      { char: '🟦', r: 45, g: 125, b: 235 },
-      { char: '🟪', r: 155, g: 75, b: 210 },
+      { char: '⬛', r: 20, g: 20, b: 25 }, { char: '🟫', r: 135, g: 85, b: 55 },
+      { char: '🟥', r: 225, g: 45, b: 55 }, { char: '🟧', r: 245, g: 130, b: 35 },
+      { char: '🟨', r: 250, g: 215, b: 45 }, { char: '🟩', r: 55, g: 185, b: 85 },
+      { char: '🟦', r: 45, g: 125, b: 235 }, { char: '🟪', r: 155, g: 75, b: 210 },
       { char: '⬜', r: 242, g: 242, b: 246 }
     ],
     faces: [
-      { char: '🌚', r: 45, g: 48, b: 55 },
-      { char: '😎', r: 95, g: 85, b: 45 },
-      { char: '😡', r: 225, g: 65, b: 45 },
-      { char: '🥵', r: 240, g: 105, b: 55 },
-      { char: '🥶', r: 85, g: 175, b: 240 },
-      { char: '🤢', r: 115, g: 185, b: 75 },
-      { char: '😈', r: 145, g: 75, b: 205 },
-      { char: '😀', r: 250, g: 205, b: 55 },
-      { char: '🥳', r: 245, g: 175, b: 115 },
-      { char: '👻', r: 235, g: 238, b: 245 }
+      { char: '🌚', r: 45, g: 48, b: 55 }, { char: '😎', r: 95, g: 85, b: 45 },
+      { char: '😡', r: 225, g: 65, b: 45 }, { char: '🥵', r: 240, g: 105, b: 55 },
+      { char: '🥶', r: 85, g: 175, b: 240 }, { char: '🤢', r: 115, g: 185, b: 75 },
+      { char: '😈', r: 145, g: 75, b: 205 }, { char: '😀', r: 250, g: 205, b: 55 },
+      { char: '🥳', r: 245, g: 175, b: 115 }, { char: '👻', r: 235, g: 238, b: 245 }
     ]
   };
 
@@ -724,180 +664,82 @@
     lang: 'zh-TW',
     data: {
       'zh-TW': {
-        loadMedia: '載入圖片/影片',
-        export: '匯出檔案',
+        loadMedia: '載入圖片/影片', export: '匯出檔案',
         zoomHint: '雙指捏合 / 滾輪：無損放大檢視（不影響網頁排版與輸出）｜拖曳平移',
-        tabParams: '運算參數',
-        tabSymbols: '符號 / Emoji',
-        tabTools: '工具/語言',
-        renderEngine: '運算渲染模式',
-        modeSymbol: '符號矩陣',
-        modeEmoji: '😀 Emoji 拼貼',
-        colorMode: '預覽與輸出色彩模式',
-        bwDark: '黑底白字',
-        bwLight: '白底黑字',
-        origColor: '原圖彩色',
-        density: '採樣網格寬度 (格數)',
-        contrast: '對比度 (Contrast)',
-        brightness: '亮度偏移 (Brightness)',
-        gamma: '伽瑪校正 (Gamma)',
-        edgeMix: '輪廓邊緣映射 (\\ / | -)',
-        blankCut: '暗部去背留白閾值',
-        dither: '誤差擴散抖動',
-        invert: '反轉明暗',
-        customSymLabel: '自定義符號集 (按暗→亮排列)',
-        applyCustom: '套用自定義',
-        presetPlusMinus: '僅加減符號 (+ -)',
-        symbolSelect: '內建 18 符號開關',
-        symAll: '全選 18 符',
-        symLines: '純線條 \\ / | -',
-        symDense: '高密度 @ # $',
-        emojiPaletteLabel: 'Emoji 調色盤組合',
-        emojiFull: '全彩圖騰 (36色)',
-        emojiHearts: '愛心色塊 ❤️',
-        emojiSquares: '幾何方塊 🟦',
-        emojiFaces: '表情符號 😀',
-        applyEmoji: '套用自訂 Emoji 集',
-        statTitle: '當前矩陣符號統計',
-        toolMode: '畫布互動模式',
-        toolPan: '✋ 拖曳 / 雙指放大',
-        toolBrush: '🖌️ 單格修補筆',
-        undo: '↩️ 撤銷',
-        pickChar: '選擇修補符號 / Emoji',
-        cameraSource: '即時攝影機與預設測試圖',
-        toggleCam: '📹 開啟/關閉鏡頭',
-        resetSample: '🖼️ 重載預設測試圖',
+        tabParams: '運算參數', tabSymbols: '符號 / Emoji', tabTools: '工具/語言',
+        renderEngine: '運算渲染模式', modeSymbol: '符號矩陣', modeEmoji: '😀 Emoji 拼貼',
+        colorMode: '預覽與輸出色彩模式', bwDark: '黑底白字', bwLight: '白底黑字', origColor: '原圖彩色',
+        density: '採樣網格寬度 (格數)', contrast: '對比度 (Contrast)', brightness: '亮度偏移 (Brightness)',
+        gamma: '伽瑪校正 (Gamma)', edgeMix: '輪廓邊緣映射 (\\ / | -)', blankCut: '暗部去背留白閾值',
+        dither: '誤差擴散抖動', invert: '反轉明暗',
+        customSymLabel: '自定義符號集 (按暗→亮排列)', applyCustom: '套用自定義', presetPlusMinus: '僅加減符號 (+ -)',
+        symbolSelect: '內建 18 符號開關', symAll: '全選 18 符', symLines: '純線條 \\ / | -', symDense: '高密度 @ # $',
+        emojiPaletteLabel: 'Emoji 調色盤組合', emojiFull: '全彩圖騰 (36色)', emojiHearts: '愛心色塊 ❤️',
+        emojiSquares: '幾何方塊 🟦', emojiFaces: '表情符號 😀', applyEmoji: '套用自訂 Emoji 集',
+        statTitle: '當前矩陣符號統計', toolMode: '畫布互動模式', toolPan: '✋ 拖曳 / 雙指放大',
+        toolBrush: '🖌️ 單格修補筆', undo: '↩️ 撤銷', pickChar: '選擇修補符號 / Emoji',
+        cameraSource: '即時攝影機與預設測試圖', toggleCam: '📹 開啟/關閉鏡頭', resetSample: '🖼️ 重載預設測試圖',
         langLabel: '介面語言 (Language)',
         exportHeader: '匯出無損檔案 (HTML / MP4 / PDF / JPG / PNG)',
         exportNote: '匯出的 HTML 內建獨立 Viewport 雙指無損放大與平移引擎，開啟後雙手放大檢視符號或 Emoji 細節時，完全不會破壞排版或導致變形模糊。若目前載入的是影片，可直接匯出動態符號/Emoji 影片檔。',
-        expHtml: '⬇️ 下載可雙手放大 HTML',
-        copyHtml: '📋 複製雙手放大 HTML 碼',
-        expPdf: '📄 下載 PDF 文件 (.pdf)',
-        expJpg: '🖼️ 下載 JPG 圖片 (.jpg)',
-        expPng: '🖼️ 下載 PNG 圖片 (.png)',
-        copyTxt: '📝 複製純符號 / Emoji 文字',
-        vidExpTitle: '🎬 動態影片轉符號/Emoji 匯出',
-        expVideo: '⏺️ 錄製並下載影片 (MP4 / WebM)',
+        expHtml: '⬇️ 下載可雙手放大 HTML', copyHtml: '📋 複製雙手放大 HTML 碼',
+        expPdf: '📄 下載 PDF 文件 (.pdf)', expJpg: '🖼️ 下載 JPG 圖片 (.jpg)',
+        expPng: '🖼️ 下載 PNG 圖片 (.png)', copyTxt: '📝 複製純符號 / Emoji 文字',
+        vidExpTitle: '🎬 動態影片轉符號/Emoji 匯出', expVideo: '⏺️ 錄製並下載影片 (MP4 / WebM)',
         copiedMsg: '已複製到剪貼簿'
       },
       'zh-CN': {
-        loadMedia: '载入图片/视频',
-        export: '导出文件',
+        loadMedia: '载入图片/视频', export: '导出文件',
         zoomHint: '双指捏合 / 滚轮：无损放大检视（不影响网页排版与输出）｜拖拽平移',
-        tabParams: '运算参数',
-        tabSymbols: '符号 / Emoji',
-        tabTools: '工具/语言',
-        renderEngine: '运算渲染模式',
-        modeSymbol: '符号矩阵',
-        modeEmoji: '😀 Emoji 拼贴',
-        colorMode: '预览与输出色彩模式',
-        bwDark: '黑底白字',
-        bwLight: '白底黑字',
-        origColor: '原图彩色',
-        density: '采样网格宽度 (格数)',
-        contrast: '对比度 (Contrast)',
-        brightness: '亮度偏移 (Brightness)',
-        gamma: '伽马校正 (Gamma)',
-        edgeMix: '轮廓边缘映射 (\\ / | -)',
-        blankCut: '暗部去背留白阈值',
-        dither: '误差扩散抖动',
-        invert: '反转明暗',
-        customSymLabel: '自定义符号集 (按暗→亮排列)',
-        applyCustom: '套用自定义',
-        presetPlusMinus: '仅加减符号 (+ -)',
-        symbolSelect: '内置 18 符号开关',
-        symAll: '全选 18 符',
-        symLines: '纯线条 \\ / | -',
-        symDense: '高密度 @ # $',
-        emojiPaletteLabel: 'Emoji 调色盘组合',
-        emojiFull: '全彩图腾 (36色)',
-        emojiHearts: '爱心色块 ❤️',
-        emojiSquares: '几何方块 🟦',
-        emojiFaces: '表情符号 😀',
-        applyEmoji: '套用自订 Emoji 集',
-        statTitle: '当前矩阵符号统计',
-        toolMode: '画布互动模式',
-        toolPan: '✋ 拖拽 / 双指放大',
-        toolBrush: '🖌️ 单格修补笔',
-        undo: '↩️ 撤销',
-        pickChar: '选择修补符号 / Emoji',
-        cameraSource: '实时摄像头与默认测试图',
-        toggleCam: '📹 开启/关闭镜头',
-        resetSample: '🖼️ 重载默认测试图',
+        tabParams: '运算参数', tabSymbols: '符号 / Emoji', tabTools: '工具/语言',
+        renderEngine: '运算渲染模式', modeSymbol: '符号矩阵', modeEmoji: '😀 Emoji 拼贴',
+        colorMode: '预览与输出色彩模式', bwDark: '黑底白字', bwLight: '白底黑字', origColor: '原图彩色',
+        density: '采样网格宽度 (格数)', contrast: '对比度 (Contrast)', brightness: '亮度偏移 (Brightness)',
+        gamma: '伽马校正 (Gamma)', edgeMix: '轮廓边缘映射 (\\ / | -)', blankCut: '暗部去背留白阈值',
+        dither: '误差扩散抖动', invert: '反转明暗',
+        customSymLabel: '自定义符号集 (按暗→亮排列)', applyCustom: '套用自定义', presetPlusMinus: '仅加减符号 (+ -)',
+        symbolSelect: '内置 18 符号开关', symAll: '全选 18 符', symLines: '纯线条 \\ / | -', symDense: '高密度 @ # $',
+        emojiPaletteLabel: 'Emoji 调色盘组合', emojiFull: '全彩图腾 (36色)', emojiHearts: '爱心色块 ❤️',
+        emojiSquares: '几何方块 🟦', emojiFaces: '表情符号 😀', applyEmoji: '套用自订 Emoji 集',
+        statTitle: '当前矩阵符号统计', toolMode: '画布互动模式', toolPan: '✋ 拖拽 / 双指放大',
+        toolBrush: '🖌️ 单格修补笔', undo: '↩️ 撤销', pickChar: '选择修补符号 / Emoji',
+        cameraSource: '实时摄像头与默认测试图', toggleCam: '📹 开启/关闭镜头', resetSample: '🖼️ 重载默认测试图',
         langLabel: '界面语言 (Language)',
         exportHeader: '导出无损文件 (HTML / MP4 / PDF / JPG / PNG)',
         exportNote: '导出的 HTML 内置独立 Viewport 双指无损放大与平移引擎，开启后双手放大检视符号或 Emoji 细节时，完全不会破坏排版或导致变形模糊。若当前载入的是视频，可直接导出动态符号/Emoji 视频文件。',
-        expHtml: '⬇️ 下载可双手放大 HTML',
-        copyHtml: '📋 复制双手放大 HTML 码',
-        expPdf: '📄 下载 PDF 文档 (.pdf)',
-        expJpg: '🖼️ 下载 JPG 图片 (.jpg)',
-        expPng: '🖼️ 下载 PNG 图片 (.png)',
-        copyTxt: '📝 复制纯符号 / Emoji 文字',
-        vidExpTitle: '🎬 动态视频转符号/Emoji 导出',
-        expVideo: '⏺️ 录制并下载视频 (MP4 / WebM)',
+        expHtml: '⬇️ 下载可双手放大 HTML', copyHtml: '📋 复制双手放大 HTML 码',
+        expPdf: '📄 下载 PDF 文档 (.pdf)', expJpg: '🖼️ 下载 JPG 图片 (.jpg)',
+        expPng: '🖼️ 下载 PNG 图片 (.png)', copyTxt: '📝 复制纯符号 / Emoji 文字',
+        vidExpTitle: '🎬 动态视频转符号/Emoji 导出', expVideo: '⏺️ 录制并下载视频 (MP4 / WebM)',
         copiedMsg: '已复制到剪贴板'
       },
       'en': {
-        loadMedia: 'Load Image/Video',
-        export: 'Export File',
+        loadMedia: 'Load Image/Video', export: 'Export File',
         zoomHint: 'Pinch / Wheel: Lossless Vector Zoom (Zero Layout Shift) | Drag: Pan',
-        tabParams: 'Parameters',
-        tabSymbols: 'Symbols / Emoji',
-        tabTools: 'Tools / Lang',
-        renderEngine: 'Render Engine Mode',
-        modeSymbol: 'Symbol Matrix',
-        modeEmoji: '😀 Emoji Mosaic',
-        colorMode: 'Preview & Export Color Mode',
-        bwDark: 'White on Black',
-        bwLight: 'Black on White',
-        origColor: 'Original Color',
-        density: 'Grid Width (Columns)',
-        contrast: 'Contrast',
-        brightness: 'Brightness',
-        gamma: 'Gamma Correction',
-        edgeMix: 'Edge Line Mapping (\\ / | -)',
-        blankCut: 'Shadow Blank Cutoff',
-        dither: 'Error Dithering',
-        invert: 'Invert Luma',
-        customSymLabel: 'Custom Symbol Set (Dark -> Light)',
-        applyCustom: 'Apply Custom',
-        presetPlusMinus: 'Plus & Minus Only (+ -)',
-        symbolSelect: 'Built-in 18 Symbols',
-        symAll: 'All 18',
-        symLines: 'Lines \\ / | -',
-        symDense: 'Dense @ # $',
-        emojiPaletteLabel: 'Emoji Palette Set',
-        emojiFull: 'Full Color (36)',
-        emojiHearts: 'Hearts ❤️',
-        emojiSquares: 'Squares 🟦',
-        emojiFaces: 'Faces 😀',
-        applyEmoji: 'Apply Custom Emojis',
-        statTitle: 'Live Matrix Distribution',
-        toolMode: 'Viewport Tool',
-        toolPan: '✋ Pan & Pinch Zoom',
-        toolBrush: '🖌️ Single-Cell Brush',
-        undo: '↩️ Undo',
-        pickChar: 'Brush Symbol / Emoji',
-        cameraSource: 'Live Camera & Sample Image',
-        toggleCam: '📹 Toggle Camera',
-        resetSample: '🖼️ Reset Sample Image',
+        tabParams: 'Parameters', tabSymbols: 'Symbols / Emoji', tabTools: 'Tools / Lang',
+        renderEngine: 'Render Engine Mode', modeSymbol: 'Symbol Matrix', modeEmoji: '😀 Emoji Mosaic',
+        colorMode: 'Preview & Export Color Mode', bwDark: 'White on Black', bwLight: 'Black on White', origColor: 'Original Color',
+        density: 'Grid Width (Columns)', contrast: 'Contrast', brightness: 'Brightness',
+        gamma: 'Gamma Correction', edgeMix: 'Edge Line Mapping (\\ / | -)', blankCut: 'Shadow Blank Cutoff',
+        dither: 'Error Dithering', invert: 'Invert Luma',
+        customSymLabel: 'Custom Symbol Set (Dark -> Light)', applyCustom: 'Apply Custom', presetPlusMinus: 'Plus & Minus Only (+ -)',
+        symbolSelect: 'Built-in 18 Symbols', symAll: 'All 18', symLines: 'Lines \\ / | -', symDense: 'Dense @ # $',
+        emojiPaletteLabel: 'Emoji Palette Set', emojiFull: 'Full Color (36)', emojiHearts: 'Hearts ❤️',
+        emojiSquares: 'Squares 🟦', emojiFaces: 'Faces 😀', applyEmoji: 'Apply Custom Emojis',
+        statTitle: 'Live Matrix Distribution', toolMode: 'Viewport Tool', toolPan: '✋ Pan & Pinch Zoom',
+        toolBrush: '🖌️ Single-Cell Brush', undo: '↩️ Undo', pickChar: 'Brush Symbol / Emoji',
+        cameraSource: 'Live Camera & Sample Image', toggleCam: '📹 Toggle Camera', resetSample: '🖼️ Reset Sample Image',
         langLabel: 'Language',
         exportHeader: 'Export Lossless Files (HTML / MP4 / PDF / JPG / PNG)',
         exportNote: 'Exported HTML includes an isolated pinch-zoom viewport so two-finger zooming stays crisp without breaking page layout. Videos can be recorded and exported directly.',
-        expHtml: '⬇️ Download Pinch-Zoom HTML',
-        copyHtml: '📋 Copy Pinch-Zoom HTML',
-        expPdf: '📄 Download PDF (.pdf)',
-        expJpg: '🖼️ Download JPG (.jpg)',
-        expPng: '🖼️ Download PNG (.png)',
-        copyTxt: '📝 Copy Plain Text / Emoji',
-        vidExpTitle: '🎬 Video-to-Symbol/Emoji Export',
-        expVideo: '⏺️ Record & Export Video (MP4 / WebM)',
+        expHtml: '⬇️ Download Pinch-Zoom HTML', copyHtml: '📋 Copy Pinch-Zoom HTML',
+        expPdf: '📄 Download PDF (.pdf)', expJpg: '🖼️ Download JPG (.jpg)',
+        expPng: '🖼️ Download PNG (.png)', copyTxt: '📝 Copy Plain Text / Emoji',
+        vidExpTitle: '🎬 Video-to-Symbol/Emoji Export', expVideo: '⏺️ Record & Export Video (MP4 / WebM)',
         copiedMsg: 'Copied to clipboard'
       }
     },
-    t(k) {
-      return (this.data[this.lang] && this.data[this.lang][k]) || k;
-    },
+    t(k) { return (this.data[this.lang] && this.data[this.lang][k]) || k; },
     apply() {
       document.querySelectorAll('[data-i18n]').forEach(el => {
         el.textContent = this.t(el.getAttribute('data-i18n'));
@@ -913,45 +755,27 @@
       const imgBytes = new Uint8Array(rawBin.length);
       for (let i = 0; i < rawBin.length; i++) imgBytes[i] = rawBin.charCodeAt(i);
 
-      const w = canvas.width;
-      const h = canvas.height;
+      const w = canvas.width, h = canvas.height;
       const scale = Math.min(842 / w, 842 / h);
-      const pw = Math.round(w * scale);
-      const ph = Math.round(h * scale);
+      const pw = Math.round(w * scale), ph = Math.round(h * scale);
 
       const enc = new TextEncoder();
-      const parts = [];
-      const offsets = [0];
+      const parts = [], offsets = [0];
       let byteLen = 0;
 
-      const pushStr = (s) => {
-        const b = enc.encode(s);
-        parts.push(b);
-        byteLen += b.length;
-      };
-      const pushBytes = (b) => {
-        parts.push(b);
-        byteLen += b.length;
-      };
+      const pushStr = (s) => { const b = enc.encode(s); parts.push(b); byteLen += b.length; };
+      const pushBytes = (b) => { parts.push(b); byteLen += b.length; };
 
       pushStr('%PDF-1.4\n');
-      offsets.push(byteLen);
-      pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-
-      offsets.push(byteLen);
-      pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
-
-      offsets.push(byteLen);
-      pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im0 4 0 R >> >> /MediaBox [0 0 ${pw} ${ph}] /Contents 5 0 R >>\nendobj\n`);
-
-      offsets.push(byteLen);
-      pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`);
+      offsets.push(byteLen); pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+      offsets.push(byteLen); pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+      offsets.push(byteLen); pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im0 4 0 R >> >> /MediaBox [0 0 ${pw} ${ph}] /Contents 5 0 R >>\nendobj\n`);
+      offsets.push(byteLen); pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`);
       pushBytes(imgBytes);
       pushStr('\nendstream\nendobj\n');
 
       const streamCmd = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q\n`;
-      offsets.push(byteLen);
-      pushStr(`5 0 obj\n<< /Length ${streamCmd.length} >>\nstream\n${streamCmd}endstream\nendobj\n`);
+      offsets.push(byteLen); pushStr(`5 0 obj\n<< /Length ${streamCmd.length} >>\nstream\n${streamCmd}endstream\nendobj\n`);
 
       const xrefPos = byteLen;
       pushStr(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
@@ -959,22 +783,17 @@
         pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
       }
       pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
-
       return new Blob(parts, { type: 'application/pdf' });
     }
   };
 
-  /**
-   * Adaptive Viewport Controller: automatically computes safe visible area
-   * across 16:9 desktop, 21:9 ultrawide, 4:3 tablet, and 9:16 portrait mobile.
-   */
   const Viewport = {
     zoom: 1.0,
-    tx: 0,
-    ty: 0,
-    minZoom: 0.15,
+    tx: 20,
+    ty: 70,
+    minZoom: 0.25,
     maxZoom: 18.0,
-    baseSize: 12,
+    baseSize: 13,
     dragging: false,
     lx: 0,
     ly: 0,
@@ -987,30 +806,30 @@
 
     getSafeBounds(viewW, viewH) {
       const uiHidden = document.body.classList.contains('ui-hidden');
-      const topPad = 62;
+      const topPad = 64;
       if (uiHidden) {
-        return { x: 16, y: topPad, w: Math.max(80, viewW - 32), h: Math.max(80, viewH - topPad - 16) };
+        return { x: 16, y: topPad, w: Math.max(120, viewW - 32), h: Math.max(120, viewH - topPad - 16) };
       }
       const isPortrait = viewW <= 768;
       if (isPortrait) {
-        const bottomPanelH = Math.min(270, Math.max(210, viewH * 0.36));
-        const usableH = Math.max(100, viewH - topPad - bottomPanelH - 28);
-        return { x: 12, y: topPad, w: Math.max(100, viewW - 24), h: usableH };
+        const usableH = Math.max(140, viewH - topPad - 250);
+        return { x: 12, y: topPad, w: Math.max(120, viewW - 24), h: usableH };
       } else {
-        const rightPanelW = 322;
-        const usableW = Math.max(140, viewW - rightPanelW - 16);
-        const usableH = Math.max(140, viewH - topPad - 24);
-        return { x: 14, y: topPad, w: usableW, h: usableH };
+        const usableW = Math.max(180, viewW - 332);
+        const usableH = Math.max(180, viewH - topPad - 24);
+        return { x: 16, y: topPad, w: usableW, h: usableH };
       }
     },
 
     fit(viewW, viewH, cols, rows) {
-      if (!viewW || !viewH || !cols || !rows) return;
-      const safe = this.getSafeBounds(viewW, viewH);
+      const w = viewW || window.innerWidth || 800;
+      const h = viewH || window.innerHeight || 600;
+      if (!cols || !rows) return;
+      const safe = this.getSafeBounds(w, h);
       const contentW = cols * this.baseSize * this.getAspectFactor();
       const contentH = rows * this.baseSize;
       const z = Math.min((safe.w * 0.92) / contentW, (safe.h * 0.92) / contentH);
-      this.zoom = Math.max(0.15, Math.min(4.0, z));
+      this.zoom = Math.max(0.35, Math.min(4.0, z));
       this.tx = safe.x + (safe.w - contentW * this.zoom) / 2;
       this.ty = safe.y + (safe.h - contentH * this.zoom) / 2;
       this.updateLabel();
@@ -1038,8 +857,8 @@
     ctx: null,
     offCanvas: document.createElement('canvas'),
     offCtx: null,
-    width: 0,
-    height: 0,
+    width: window.innerWidth || 800,
+    height: window.innerHeight || 600,
     dpr: 1,
 
     mediaType: 'image',
@@ -1047,15 +866,15 @@
     videoEl: null,
     camStream: null,
 
-    cols: 90,
-    rows: 60,
+    cols: 80,
+    rows: 50,
     grid: [],
     history: [],
 
     engineMode: 'symbol',
     colorMode: 'bw-dark',
 
-    density: 90,
+    density: 80,
     contrast: 1.15,
     brightness: 0,
     gamma: 1.0,
@@ -1084,21 +903,13 @@
       this.bindUIEvents();
       I18n.apply();
 
-      // Observe any viewport/aspect-ratio change dynamically
-      if (typeof ResizeObserver !== 'undefined') {
-        const ro = new ResizeObserver(() => this.resize(true));
-        ro.observe(document.body);
-      } else {
-        window.addEventListener('resize', () => this.resize(true));
-      }
-
+      window.addEventListener('resize', () => this.resize(true));
       requestAnimationFrame(() => this.renderLoop());
     },
 
     resize(refit = true) {
-      const rect = document.body.getBoundingClientRect();
-      const newW = Math.max(1, Math.round(rect.width || window.innerWidth));
-      const newH = Math.max(1, Math.round(rect.height || window.innerHeight));
+      const newW = window.innerWidth || document.documentElement.clientWidth || 800;
+      const newH = window.innerHeight || document.documentElement.clientHeight || 600;
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.width = newW;
       this.height = newH;
@@ -1190,9 +1001,7 @@
       let bestDist = Infinity;
       for (let i = 0; i < palette.length; i++) {
         const p = palette[i];
-        const dr = r - p.r;
-        const dg = g - p.g;
-        const db = b - p.b;
+        const dr = r - p.r, dg = g - p.g, db = b - p.b;
         const dist = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
         if (dist < bestDist) {
           bestDist = dist;
@@ -1208,8 +1017,8 @@
 
       if (this.mediaType === 'image' && this.sourceImg) {
         src = this.sourceImg;
-        srcW = src.width;
-        srcH = src.height;
+        srcW = src.width || 320;
+        srcH = src.height || 240;
       } else if ((this.mediaType === 'video' || this.mediaType === 'camera') && this.videoEl && this.videoEl.readyState >= 2) {
         src = this.videoEl;
         srcW = this.videoEl.videoWidth || 320;
@@ -1218,13 +1027,14 @@
       if (!src) return;
 
       const isEmoji = this.engineMode === 'emoji';
-      const aspect = srcH / srcW;
+      const aspect = srcH / Math.max(1, srcW);
       this.cols = this.density;
       const rowRatio = isEmoji ? 0.95 : 0.60;
       this.rows = Math.max(8, Math.round(this.cols * aspect * rowRatio));
 
       this.offCanvas.width = this.cols;
       this.offCanvas.height = this.rows;
+      this.offCtx.clearRect(0, 0, this.cols, this.rows);
       this.offCtx.drawImage(src, 0, 0, this.cols, this.rows);
 
       const imgData = this.offCtx.getImageData(0, 0, this.cols, this.rows);
@@ -1236,7 +1046,9 @@
         const r = data[i * 4];
         const g = data[i * 4 + 1];
         const b = data[i * 4 + 2];
-        let l = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const a = data[i * 4 + 3] / 255;
+        // Blend transparent pixels onto black
+        let l = ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * a;
         l = Math.pow(Math.max(0, l), 1 / this.gamma);
         l = (l - 0.5) * this.contrast + 0.5 + (this.brightness / 255);
         if (this.invert) l = 1 - l;
@@ -1313,7 +1125,7 @@
             counts[ch] = (counts[ch] || 0) + 1;
           }
 
-          rowArr[x] = { char: ch, r, g, b, lum: l };
+          rowArr[x] = { char: ch, r: ar, g: ag, b: ab, lum: l };
         }
         nextGrid[y] = rowArr;
       }
@@ -1327,6 +1139,7 @@
       if (fitViewport) {
         Viewport.fit(this.width, this.height, this.cols, this.rows);
       }
+      this.drawMainCanvas();
     },
 
     updateStatsUI(counts, total) {
@@ -1358,7 +1171,7 @@
 
     drawMainCanvas() {
       const ctx = this.ctx;
-      if (!ctx) return;
+      if (!ctx || !this.width || !this.height) return;
       ctx.save();
       ctx.scale(this.dpr, this.dpr);
 
@@ -1367,7 +1180,12 @@
       ctx.fillStyle = isLight ? '#FFFFFF' : '#0A0B0D';
       ctx.fillRect(0, 0, this.width, this.height);
 
-      const fontSize = Math.max(4, Viewport.baseSize * Viewport.zoom);
+      if (!this.grid || this.grid.length === 0) {
+        ctx.restore();
+        return;
+      }
+
+      const fontSize = Math.max(6, Viewport.baseSize * Viewport.zoom);
       const cellW = fontSize * Viewport.getAspectFactor();
       const cellH = fontSize;
 
@@ -1379,9 +1197,10 @@
       if (isEmoji) {
         ctx.font = `${(fontSize * 0.92).toFixed(1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
       } else {
-        ctx.font = `bold ${fontSize.toFixed(1)}px "Courier New", Courier, monospace`;
+        ctx.font = `bold ${fontSize.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace`;
       }
       ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
 
       if (!isEmoji && this.colorMode !== 'color') {
         ctx.fillStyle = isLight ? '#111827' : '#F9FAFB';
@@ -1402,7 +1221,7 @@
         }
       }
 
-      ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.18)';
+      ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.22)';
       ctx.lineWidth = 1;
       ctx.strokeRect(
         Viewport.tx - 4,
@@ -1436,7 +1255,7 @@
       if (isEmoji) {
         ectx.font = `${(fontSize * 0.92).toFixed(1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
       } else {
-        ectx.font = `bold ${fontSize}px "Courier New", Courier, monospace`;
+        ectx.font = `bold ${fontSize}px ui-monospace, Menlo, Consolas, "Courier New", monospace`;
       }
       ectx.textBaseline = 'top';
       if (!isEmoji && this.colorMode !== 'color') {
@@ -1597,8 +1416,9 @@
     loadMediaFile(file) {
       if (!file) return;
       const url = URL.createObjectURL(file);
+      const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
 
-      if (file.type.startsWith('video/')) {
+      if (isVid) {
         this.stopMediaStreams();
         this.mediaType = 'video';
         const v = document.createElement('video');
@@ -1606,7 +1426,7 @@
         v.loop = true;
         v.muted = true;
         v.playsInline = true;
-        v.onloadedmetadata = () => {
+        v.onloadeddata = () => {
           this.videoEl = v;
           document.getElementById('videoBar').classList.add('visible');
           document.getElementById('videoExportBox').style.display = 'flex';
@@ -1614,7 +1434,7 @@
           v.play();
           this.processFrame(true);
         };
-      } else if (file.type.startsWith('image/')) {
+      } else {
         this.stopMediaStreams();
         this.mediaType = 'image';
         document.getElementById('videoBar').classList.remove('visible');
@@ -1622,7 +1442,8 @@
         const img = new Image();
         img.onload = () => {
           const maxDim = 640;
-          let w = img.width, h = img.height;
+          let w = img.naturalWidth || img.width || 400;
+          let h = img.naturalHeight || img.height || 300;
           if (w > maxDim || h > maxDim) {
             const r = Math.min(maxDim / w, maxDim / h);
             w = Math.round(w * r);
@@ -1631,10 +1452,18 @@
           const c = document.createElement('canvas');
           c.width = w;
           c.height = h;
-          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          const ictx = c.getContext('2d');
+          // Fill dark backdrop first in case PNG has transparency
+          ictx.fillStyle = '#000000';
+          ictx.fillRect(0, 0, w, h);
+          ictx.drawImage(img, 0, 0, w, h);
           this.sourceImg = c;
           URL.revokeObjectURL(url);
           this.processFrame(true);
+        };
+        img.onerror = () => {
+          this.notify('無法讀取此圖片格式');
+          URL.revokeObjectURL(url);
         };
         img.src = url;
       }
@@ -1654,7 +1483,7 @@
     },
 
     paintBrushAt(sx, sy, saveUndo = false) {
-      const fontSize = Math.max(4, Viewport.baseSize * Viewport.zoom);
+      const fontSize = Math.max(6, Viewport.baseSize * Viewport.zoom);
       const cellW = fontSize * Viewport.getAspectFactor();
       const cellH = fontSize;
       const gx = Math.floor((sx - Viewport.tx) / cellW);
@@ -1850,9 +1679,9 @@
         this.brushChar = '❤️';
         document.getElementById('curBrushChar').textContent = '❤️';
       } else if (!isEmoji && this.density < 60) {
-        this.density = 90;
-        document.getElementById('rngDensity').value = 90;
-        document.getElementById('valDensity').textContent = '90';
+        this.density = 80;
+        document.getElementById('rngDensity').value = 80;
+        document.getElementById('valDensity').textContent = '80';
         this.brushChar = '@';
         document.getElementById('curBrushChar').textContent = '@';
       }
@@ -1880,8 +1709,15 @@
       });
 
       const input = document.getElementById('mediaInput');
-      document.getElementById('btnLoadMedia').onclick = () => input.click();
-      input.onchange = (e) => { if (e.target.files[0]) this.loadMediaFile(e.target.files[0]); };
+      document.getElementById('btnLoadMedia').onclick = () => {
+        input.value = '';
+        input.click();
+      };
+      input.onchange = (e) => {
+        if (e.target.files && e.target.files[0]) {
+          this.loadMediaFile(e.target.files[0]);
+        }
+      };
 
       document.getElementById('btnResetView').onclick = () => Viewport.fit(this.width, this.height, this.cols, this.rows);
       document.getElementById('btnToggleHud').onclick = () => {
@@ -1913,6 +1749,7 @@
           document.querySelectorAll('.color-mode-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           this.colorMode = btn.getAttribute('data-cmode');
+          this.drawMainCanvas();
         };
       });
 
