@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Photo & Video to Symbol / Emoji Studio</title>
+<title>Symbol & Emoji Art Studio</title>
 <style>
   :root {
-    --bg: #0D0E12;
-    --panel: rgba(24, 26, 32, 0.94);
+    --bg: #0B0C10;
+    --panel: rgba(22, 24, 30, 0.94);
     --border: rgba(255, 255, 255, 0.16);
     --accent: #3B82F6;
     --accent-hover: #2563EB;
@@ -58,7 +58,7 @@
     border: 1px solid var(--border);
   }
 
-  /* Top Bar */
+  /* Top Navigation Bar */
   #topBar {
     top: 10px;
     left: 10px;
@@ -117,6 +117,7 @@
     justify-content: center;
     gap: 4px;
     white-space: nowrap;
+    transition: background 0.15s;
   }
   button:hover { background: rgba(255, 255, 255, 0.18); }
   button:active { transform: scale(0.97); }
@@ -126,8 +127,9 @@
     color: #FFFFFF;
     font-weight: 600;
   }
+  button.primary:hover { background: var(--accent-hover); }
 
-  /* Video Transport Bar */
+  /* Video Transport Controls */
   #videoBar {
     display: none;
     bottom: 14px;
@@ -234,6 +236,10 @@
     user-select: text;
     -webkit-user-select: text;
   }
+  input[type="text"].custom-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
 
   .btn-row {
     display: flex;
@@ -280,7 +286,7 @@
     bottom: 14px;
     left: 14px;
     z-index: 8;
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.72);
     border: 1px solid var(--border);
     padding: 4px 10px;
     border-radius: 6px;
@@ -368,6 +374,7 @@
     display: none;
   }
 
+  /* Mobile & Portrait Screen Adaptation */
   @media (max-width: 768px) {
     .brand span { display: none; }
     #sidebar {
@@ -431,7 +438,7 @@
 <div id="zoomHint" data-i18n="zoomHint">雙指捏合 / 滾輪：無損放大檢視（不影響網頁排版與輸出）｜拖曳平移</div>
 <div id="statusBanner"></div>
 
-<!-- Control Sidebar -->
+<!-- Inspector Sidebar -->
 <div id="sidebar" class="hud">
   <div class="tabs">
     <button class="tab-btn active" data-tab="params" data-i18n="tabParams">運算參數</button>
@@ -439,7 +446,7 @@
     <button class="tab-btn" data-tab="tools" data-i18n="tabTools">工具/語言</button>
   </div>
 
-  <!-- Tab 1: Core Image/Video Parameters & Color Preview Mode -->
+  <!-- Tab 1: Core Parameters -->
   <div class="tab-content" id="tab-params">
     <div class="group">
       <div class="group-row"><span data-i18n="renderEngine">運算渲染模式</span></div>
@@ -494,7 +501,7 @@
     </div>
   </div>
 
-  <!-- Tab 2: 18 Specific Symbols, Custom Symbols (+/-) & Emoji Palette -->
+  <!-- Tab 2: Symbols & Emoji -->
   <div class="tab-content" id="tab-symbols" style="display:none">
     <div class="group">
       <div class="group-row">
@@ -541,7 +548,7 @@
     </div>
   </div>
 
-  <!-- Tab 3: Tools, Camera & Language -->
+  <!-- Tab 3: Tools & Language -->
   <div class="tab-content" id="tab-tools" style="display:none">
     <div class="group">
       <div class="group-row"><span data-i18n="toolMode">畫布互動模式</span></div>
@@ -1047,7 +1054,6 @@
         const g = data[i * 4 + 1];
         const b = data[i * 4 + 2];
         const a = data[i * 4 + 3] / 255;
-        // Blend transparent pixels onto black
         let l = ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * a;
         l = Math.pow(Math.max(0, l), 1 / this.gamma);
         l = (l - 0.5) * this.contrast + 0.5 + (this.brightness / 255);
@@ -1453,7 +1459,6 @@
           c.width = w;
           c.height = h;
           const ictx = c.getContext('2d');
-          // Fill dark backdrop first in case PNG has transparency
           ictx.fillStyle = '#000000';
           ictx.fillRect(0, 0, w, h);
           ictx.drawImage(img, 0, 0, w, h);
