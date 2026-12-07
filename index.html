@@ -1,1 +1,2140 @@
 
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Symbol & Emoji Art Studio</title>
+<style>
+  :root {
+    --bg: #0B0C10;
+    --panel: rgba(22, 24, 30, 0.94);
+    --border: rgba(255, 255, 255, 0.16);
+    --accent: #3B82F6;
+    --accent-hover: #2563EB;
+    --text: #F3F4F6;
+    --muted: #9CA3AF;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+
+  #previewCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    z-index: 1;
+    touch-action: none;
+    cursor: grab;
+  }
+  #previewCanvas.tool-brush { cursor: crosshair; }
+  #previewCanvas.grabbing { cursor: grabbing; }
+
+  .hud {
+    position: fixed;
+    z-index: 10;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+  }
+
+  /* Top Navigation Bar */
+  #topBar {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    height: 46px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .brand {
+    font-weight: 700;
+    font-size: 13px;
+    color: #FFFFFF;
+    white-space: nowrap;
+  }
+
+  .metrics {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  .badge {
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--border);
+    padding: 3px 7px;
+    border-radius: 6px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .badge b { color: #FFFFFF; }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  button {
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 9px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-family: var(--font-ui);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.18); }
+  button:active { transform: scale(0.97); }
+  button.active, button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+
+  /* Video Transport Controls */
+  #videoBar {
+    display: none;
+    bottom: 14px;
+    left: 10px;
+    right: 326px;
+    height: 44px;
+    border-radius: 10px;
+    padding: 0 12px;
+    align-items: center;
+    gap: 10px;
+  }
+  #videoBar.visible { display: flex; }
+  #videoSeek { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  #videoTime {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 82px;
+    text-align: right;
+  }
+
+  /* Inspector Sidebar */
+  #sidebar {
+    top: 64px;
+    right: 10px;
+    width: 306px;
+    max-height: calc(100vh - 74px);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.35);
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    flex: 1;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding: 9px 4px;
+    font-size: 11px;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active {
+    background: transparent;
+    color: #FFFFFF;
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-content {
+    padding: 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    touch-action: pan-y;
+  }
+  .tab-content::-webkit-scrollbar { width: 4px; }
+  .tab-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+
+  .group {
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .group-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .group-row b {
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 4px;
+    cursor: pointer;
+  }
+
+  input[type="text"].custom-input {
+    width: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--border);
+    color: #FFFFFF;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  input[type="text"].custom-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .btn-row button { flex: 1; font-size: 11px; padding: 6px 6px; }
+
+  .glyph-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  .g-chip {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: bold;
+    text-align: center;
+    padding: 5px 0;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .g-chip.on {
+    background: rgba(59, 130, 246, 0.3);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }
+  .g-chip.off {
+    opacity: 0.3;
+    text-decoration: line-through;
+  }
+
+  body.ui-hidden #sidebar,
+  body.ui-hidden #videoBar,
+  body.ui-hidden #zoomHint {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #zoomHint {
+    position: fixed;
+    bottom: 14px;
+    left: 14px;
+    z-index: 8;
+    background: rgba(0, 0, 0, 0.72);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  #videoBar.visible ~ #zoomHint { bottom: 64px; }
+
+  /* Export Modal */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+
+  .modal-box {
+    background: #181A1F;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12px;
+    touch-action: pan-y;
+  }
+  .export-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  textarea.code-out {
+    width: 100%;
+    height: 130px;
+    background: #0D0E11;
+    color: #E5E7EB;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    resize: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  #statusBanner {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    background: #1F2937;
+    border: 1px solid var(--accent);
+    color: #FFFFFF;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    display: none;
+  }
+
+  @media (max-width: 768px) {
+    .brand span { display: none; }
+    #sidebar {
+      top: auto;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: 235px;
+      border-radius: 14px 14px 0 0;
+      border-bottom: none;
+    }
+    #videoBar {
+      left: 8px;
+      right: 8px;
+      bottom: 242px;
+    }
+    #zoomHint {
+      bottom: 242px;
+      left: 8px;
+      right: 8px;
+      text-align: center;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #videoBar.visible ~ #zoomHint { bottom: 292px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="previewCanvas"></canvas>
+<input type="file" id="mediaInput" accept="image/*,video/*" style="display:none">
+
+<!-- Top Bar -->
+<div id="topBar" class="hud">
+  <div class="brand">◈ <span>Symbol & Emoji Studio</span></div>
+
+  <div class="metrics">
+    <div class="badge">ZOOM: <b id="zoomText">1.00x</b></div>
+    <div class="badge">GRID: <b id="gridText">0x0</b></div>
+  </div>
+
+  <div class="actions">
+    <button id="btnLoadMedia" class="primary" data-i18n="loadMedia">載入圖片/影片</button>
+    <button id="btnResetView" title="1:1 Reset">1:1</button>
+    <button id="btnOpenExport" data-i18n="export">匯出檔案</button>
+    <button id="btnToggleHud" title="Hide UI (H)">UI</button>
+  </div>
+</div>
+
+<!-- Video Transport Controls -->
+<div id="videoBar" class="hud">
+  <button id="btnPlayPause">⏸</button>
+  <input type="range" id="videoSeek" min="0" max="100" step="0.1" value="0">
+  <span id="videoTime">00:00 / 00:00</span>
+</div>
+
+<div id="zoomHint" data-i18n="zoomHint">雙指捏合 / 滾輪：獨立無損放大（不受螢幕比例影響）｜單指拖曳平移</div>
+<div id="statusBanner"></div>
+
+<!-- Inspector Sidebar -->
+<div id="sidebar" class="hud">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="params" data-i18n="tabParams">運算參數</button>
+    <button class="tab-btn" data-tab="symbols" data-i18n="tabSymbols">符號 / Emoji</button>
+    <button class="tab-btn" data-tab="tools" data-i18n="tabTools">工具/語言</button>
+  </div>
+
+  <!-- Tab 1: Core Parameters -->
+  <div class="tab-content" id="tab-params">
+    <div class="group">
+      <div class="group-row"><span data-i18n="renderEngine">運算渲染模式</span></div>
+      <div class="btn-row">
+        <button class="engine-mode-btn active" data-emode="symbol" data-i18n="modeSymbol">符號矩陣</button>
+        <button class="engine-mode-btn" data-emode="emoji" data-i18n="modeEmoji">😀 Emoji 拼貼</button>
+      </div>
+    </div>
+
+    <div class="group" id="colorModeGroup">
+      <div class="group-row"><span data-i18n="colorMode">預覽與輸出色彩模式</span></div>
+      <div class="btn-row">
+        <button class="color-mode-btn active" data-cmode="bw-dark" data-i18n="bwDark">黑底白字</button>
+        <button class="color-mode-btn" data-cmode="bw-light" data-i18n="bwLight">白底黑字</button>
+        <button class="color-mode-btn" data-cmode="color" data-i18n="origColor">原圖彩色</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="underlayLabel">原圖底圖疊加 (透視原圖)</span><b id="valUnderlay">22%</b></div>
+      <input type="range" id="rngUnderlay" min="0" max="100" step="2" value="22">
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="density">採樣網格寬度 (格數)</span><b id="valDensity">80</b></div>
+      <input type="range" id="rngDensity" min="16" max="200" value="80">
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="contrast">對比度 (Contrast)</span><b id="valContrast">1.15</b></div>
+      <input type="range" id="rngContrast" min="0.4" max="2.5" step="0.05" value="1.15">
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="brightness">亮度偏移 (Brightness)</span><b id="valBrightness">0</b></div>
+      <input type="range" id="rngBrightness" min="-80" max="80" step="2" value="0">
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="gamma">伽瑪校正 (Gamma)</span><b id="valGamma">1.00</b></div>
+      <input type="range" id="rngGamma" min="0.3" max="2.5" step="0.05" value="1.0">
+    </div>
+
+    <div class="group" id="edgeGroup">
+      <div class="group-row"><span data-i18n="edgeMix">輪廓邊緣映射 (\ / | -)</span><b id="valEdge">0.30</b></div>
+      <input type="range" id="rngEdge" min="0" max="1" step="0.05" value="0.30">
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="blankCut">暗部去背留白閾值</span><b id="valBlank">0.00</b></div>
+      <input type="range" id="rngBlank" min="0" max="0.45" step="0.02" value="0">
+    </div>
+
+    <div class="btn-row">
+      <button id="btnDither" data-i18n="dither">誤差擴散抖動</button>
+      <button id="btnInvert" data-i18n="invert">反轉明暗</button>
+    </div>
+  </div>
+
+  <!-- Tab 2: Symbols & Emoji -->
+  <div class="tab-content" id="tab-symbols" style="display:none">
+    <div class="group">
+      <div class="group-row">
+        <span data-i18n="customSymLabel">自定義符號集 (按暗→亮排列)</span>
+      </div>
+      <input type="text" id="customSymInput" class="custom-input" placeholder="例如: -+ 或 .-+*#@" value="">
+      <div class="btn-row">
+        <button id="btnApplyCustom" class="primary" data-i18n="applyCustom">套用自定義</button>
+        <button id="btnPresetPlusMinus" data-i18n="presetPlusMinus">僅加減符號 (+ -)</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-row">
+        <span data-i18n="symbolSelect">內建 18 符號開關</span>
+        <b id="symbolCountText">18/18</b>
+      </div>
+      <div class="glyph-grid" id="symbolGrid"></div>
+      <div class="btn-row" style="margin-top:4px;">
+        <button id="btnSymAll" data-i18n="symAll">全選 18 符</button>
+        <button id="btnSymLines" data-i18n="symLines">純線條 \ / | -</button>
+        <button id="btnSymDense" data-i18n="symDense">高密度 @ # $</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-row">
+        <span data-i18n="emojiPaletteLabel">Emoji 調色盤組合</span>
+        <b id="emojiModeBadge">RGB 色彩匹配</b>
+      </div>
+      <div class="btn-row">
+        <button class="emoji-set-btn active" data-eset="full" data-i18n="emojiFull">全彩圖騰 (36色)</button>
+        <button class="emoji-set-btn" data-eset="hearts" data-i18n="emojiHearts">愛心色塊 ❤️</button>
+        <button class="emoji-set-btn" data-eset="squares" data-i18n="emojiSquares">幾何方塊 🟦</button>
+        <button class="emoji-set-btn" data-eset="faces" data-i18n="emojiFaces">表情符號 😀</button>
+      </div>
+      <input type="text" id="customEmojiInput" class="custom-input" placeholder="自訂 Emoji (如: 🌑🌒🌓🌔🌕)">
+      <button id="btnApplyCustomEmoji" data-i18n="applyEmoji">套用自訂 Emoji 集</button>
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="statTitle">當前矩陣符號統計</span></div>
+      <div id="statBox" style="font-family:var(--font-mono);font-size:11px;color:var(--muted);line-height:1.5;"></div>
+    </div>
+  </div>
+
+  <!-- Tab 3: Tools & Language -->
+  <div class="tab-content" id="tab-tools" style="display:none">
+    <div class="group">
+      <div class="group-row"><span data-i18n="toolMode">畫布互動模式</span></div>
+      <div class="btn-row">
+        <button class="tool-mode-btn active" data-tool="pan" data-i18n="toolPan">✋ 拖曳 / 雙指放大</button>
+        <button class="tool-mode-btn" data-tool="brush" data-i18n="toolBrush">🖌️ 單格修補筆</button>
+        <button id="btnUndo" data-i18n="undo">↩️ 撤銷</button>
+      </div>
+      <div id="brushPickerWrap" style="display:none;margin-top:4px;">
+        <div class="group-row" style="margin-bottom:4px;"><span data-i18n="pickChar">選擇修補符號 / Emoji</span><b id="curBrushChar">@</b></div>
+        <div class="glyph-grid" id="brushGrid"></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="cameraSource">即時攝影機與預設測試圖</span></div>
+      <div class="btn-row">
+        <button id="btnCamera" data-i18n="toggleCam">📹 開啟/關閉鏡頭</button>
+        <button id="btnSampleImg" data-i18n="resetSample">🖼️ 重載預設測試圖</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-row"><span data-i18n="langLabel">介面語言 (Language)</span></div>
+      <div class="btn-row">
+        <button class="lang-btn active" data-lang="zh-TW">繁體中文</button>
+        <button class="lang-btn" data-lang="zh-CN">简体中文</button>
+        <button class="lang-btn" data-lang="en">English</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div id="exportModal" class="modal-bg">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span data-i18n="exportHeader">匯出無損檔案 (HTML / MP4 / PDF / JPG / PNG)</span>
+      <button id="btnCloseExport">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--muted);line-height:1.5;" data-i18n="exportNote">
+        匯出的 HTML 內建獨立 Viewport 雙指無損放大與平移引擎，開啟後雙手放大檢視符號或 Emoji 細節時，完全不會破壞排版或導致變形模糊。若目前載入的是影片，可直接匯出動態符號/Emoji 影片檔。
+      </p>
+
+      <div class="export-grid">
+        <button id="btnExpHtml" class="primary" data-i18n="expHtml">⬇️ 下載可雙手放大 HTML</button>
+        <button id="btnCopyHtml" data-i18n="copyHtml">📋 複製雙手放大 HTML 碼</button>
+        <button id="btnExpPdf" data-i18n="expPdf">📄 下載 PDF 文件 (.pdf)</button>
+        <button id="btnExpJpg" data-i18n="expJpg">🖼️ 下載 JPG 圖片 (.jpg)</button>
+        <button id="btnExpPng" data-i18n="expPng">🖼️ 下載 PNG 圖片 (.png)</button>
+        <button id="btnCopyTxt" data-i18n="copyTxt">📝 複製純符號 / Emoji 文字</button>
+      </div>
+
+      <div id="videoExportBox" class="group" style="display:none;border-color:var(--accent);">
+        <div class="group-row">
+          <span data-i18n="vidExpTitle">🎬 動態影片轉符號/Emoji 匯出</span>
+          <b id="vidRecStatus">Ready</b>
+        </div>
+        <button id="btnExpVideo" class="primary" style="width:100%;" data-i18n="expVideo">⏺️ 錄製並下載影片 (MP4 / WebM)</button>
+      </div>
+
+      <textarea id="codePreview" class="code-out" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const SYMBOLS_18 = ['.', ':', '-', '_', '|', '/', '\\', '(', ')', '<', '>', '=', '+', '*', '&', '$', '#', '@'];
+
+  const EMOJI_SETS = {
+    full: [
+      { char: '⬛', r: 20, g: 20, b: 24 }, { char: '⬜', r: 242, g: 242, b: 245 },
+      { char: '🟥', r: 225, g: 45, b: 55 }, { char: '🟧', r: 245, g: 130, b: 35 },
+      { char: '🟨', r: 250, g: 215, b: 45 }, { char: '🟩', r: 55, g: 185, b: 85 },
+      { char: '🟦', r: 45, g: 125, b: 235 }, { char: '🟪', r: 155, g: 75, b: 210 },
+      { char: '🟫', r: 135, g: 85, b: 55 }, { char: '❤️', r: 220, g: 35, b: 60 },
+      { char: '🧡', r: 245, g: 125, b: 40 }, { char: '💛', r: 250, g: 210, b: 50 },
+      { char: '💚', r: 60, g: 190, b: 90 }, { char: '💙', r: 45, g: 135, b: 235 },
+      { char: '💜', r: 150, g: 80, b: 215 }, { char: '🖤', r: 30, g: 30, b: 35 },
+      { char: '🤍', r: 240, g: 240, b: 245 }, { char: '🤎', r: 130, g: 80, b: 50 },
+      { char: '☀️', r: 255, g: 205, b: 40 }, { char: '🔥', r: 245, g: 105, b: 30 },
+      { char: '💧', r: 65, g: 165, b: 245 }, { char: '🌿', r: 65, g: 165, b: 75 },
+      { char: '🌸', r: 245, g: 165, b: 195 }, { char: '🍇', r: 125, g: 55, b: 165 },
+      { char: '🍊', r: 245, g: 145, b: 30 }, { char: '🍋', r: 245, g: 225, b: 65 },
+      { char: '🍏', r: 125, g: 205, b: 65 }, { char: '🫐', r: 55, g: 85, b: 175 },
+      { char: '🌑', r: 45, g: 48, b: 56 }, { char: '🌕', r: 245, g: 220, b: 110 },
+      { char: '⭐', r: 250, g: 200, b: 45 }, { char: '⚡', r: 250, g: 215, b: 50 },
+      { char: '❄️', r: 175, g: 225, b: 250 }, { char: '💎', r: 85, g: 205, b: 245 },
+      { char: '🪵', r: 145, g: 95, b: 60 }, { char: '🪨', r: 135, g: 140, b: 148 }
+    ],
+    hearts: [
+      { char: '🖤', r: 25, g: 25, b: 30 }, { char: '🤎', r: 130, g: 80, b: 50 },
+      { char: '❤️', r: 220, g: 35, b: 55 }, { char: '🧡', r: 245, g: 125, b: 35 },
+      { char: '💛', r: 250, g: 215, b: 45 }, { char: '💚', r: 55, g: 185, b: 85 },
+      { char: '🩵', r: 110, g: 210, b: 245 }, { char: '💙', r: 40, g: 120, b: 230 },
+      { char: '💜', r: 150, g: 75, b: 210 }, { char: '🩷', r: 245, g: 145, b: 195 },
+      { char: '🩶', r: 145, g: 150, b: 160 }, { char: '🤍', r: 245, g: 245, b: 248 }
+    ],
+    squares: [
+      { char: '⬛', r: 20, g: 20, b: 25 }, { char: '🟫', r: 135, g: 85, b: 55 },
+      { char: '🟥', r: 225, g: 45, b: 55 }, { char: '🟧', r: 245, g: 130, b: 35 },
+      { char: '🟨', r: 250, g: 215, b: 45 }, { char: '🟩', r: 55, g: 185, b: 85 },
+      { char: '🟦', r: 45, g: 125, b: 235 }, { char: '🟪', r: 155, g: 75, b: 210 },
+      { char: '⬜', r: 242, g: 242, b: 246 }
+    ],
+    faces: [
+      { char: '🌚', r: 45, g: 48, b: 55 }, { char: '😎', r: 95, g: 85, b: 45 },
+      { char: '😡', r: 225, g: 65, b: 45 }, { char: '🥵', r: 240, g: 105, b: 55 },
+      { char: '🥶', r: 85, g: 175, b: 240 }, { char: '🤢', r: 115, g: 185, b: 75 },
+      { char: '😈', r: 145, g: 75, b: 205 }, { char: '😀', r: 250, g: 205, b: 55 },
+      { char: '🥳', r: 245, g: 175, b: 115 }, { char: '👻', r: 235, g: 238, b: 245 }
+    ]
+  };
+
+  const I18N = {
+    lang: 'zh-TW',
+    data: {
+      'zh-TW': {
+        loadMedia: '載入圖片/影片', export: '匯出檔案',
+        zoomHint: '雙指捏合 / 滾輪：獨立無損放大（不受螢幕比例影響）｜單指拖曳平移',
+        tabParams: '運算參數', tabSymbols: '符號 / Emoji', tabTools: '工具/語言',
+        renderEngine: '運算渲染模式', modeSymbol: '符號矩陣', modeEmoji: '😀 Emoji 拼貼',
+        colorMode: '預覽與輸出色彩模式', bwDark: '黑底白字', bwLight: '白底黑字', origColor: '原圖彩色',
+        underlayLabel: '原圖底圖疊加 (透視原圖)',
+        density: '採樣網格寬度 (格數)', contrast: '對比度 (Contrast)', brightness: '亮度偏移 (Brightness)',
+        gamma: '伽瑪校正 (Gamma)', edgeMix: '輪廓邊緣映射 (\\ / | -)', blankCut: '暗部去背留白閾值',
+        dither: '誤差擴散抖動', invert: '反轉明暗',
+        customSymLabel: '自定義符號集 (按暗→亮排列)', applyCustom: '套用自定義', presetPlusMinus: '僅加減符號 (+ -)',
+        symbolSelect: '內建 18 符號開關', symAll: '全選 18 符', symLines: '純線條 \\ / | -', symDense: '高密度 @ # $',
+        emojiPaletteLabel: 'Emoji 調色盤組合', emojiFull: '全彩圖騰 (36色)', emojiHearts: '愛心色塊 ❤️',
+        emojiSquares: '幾何方塊 🟦', emojiFaces: '表情符號 😀', applyEmoji: '套用自訂 Emoji 集',
+        statTitle: '當前矩陣符號統計', toolMode: '畫布互動模式', toolPan: '✋ 拖曳 / 雙指放大',
+        toolBrush: '🖌️ 單格修補筆', undo: '↩️ 撤銷', pickChar: '選擇修補符號 / Emoji',
+        cameraSource: '即時攝影機與預設測試圖', toggleCam: '📹 開啟/關閉鏡頭', resetSample: '🖼️ 重載預設測試圖',
+        langLabel: '介面語言 (Language)',
+        exportHeader: '匯出無損檔案 (HTML / MP4 / PDF / JPG / PNG)',
+        exportNote: '匯出的 HTML 內建獨立 Viewport 雙指無損放大與平移引擎，開啟後雙手放大檢視符號或 Emoji 細節時，完全不會破壞排版或導致變形模糊。若目前載入的是影片，可直接匯出動態符號/Emoji 影片檔。',
+        expHtml: '⬇️ 下載可雙手放大 HTML', copyHtml: '📋 複製雙手放大 HTML 碼',
+        expPdf: '📄 下載 PDF 文件 (.pdf)', expJpg: '🖼️ 下載 JPG 圖片 (.jpg)',
+        expPng: '🖼️ 下載 PNG 圖片 (.png)', copyTxt: '📝 複製純符號 / Emoji 文字',
+        vidExpTitle: '🎬 動態影片轉符號/Emoji 匯出', expVideo: '⏺️ 錄製並下載影片 (MP4 / WebM)',
+        copiedMsg: '已複製到剪貼簿'
+      },
+      'zh-CN': {
+        loadMedia: '载入图片/视频', export: '导出文件',
+        zoomHint: '双指捏合 / 滚轮：独立无损放大（不受屏幕比例影响）｜单指拖拽平移',
+        tabParams: '运算参数', tabSymbols: '符号 / Emoji', tabTools: '工具/语言',
+        renderEngine: '运算渲染模式', modeSymbol: '符号矩阵', modeEmoji: '😀 Emoji 拼贴',
+        colorMode: '预览与输出色彩模式', bwDark: '黑底白字', bwLight: '白底黑字', origColor: '原图彩色',
+        underlayLabel: '原图底图叠加 (透视原图)',
+        density: '采样网格宽度 (格数)', contrast: '对比度 (Contrast)', brightness: '亮度偏移 (Brightness)',
+        gamma: '伽马校正 (Gamma)', edgeMix: '轮廓边缘映射 (\\ / | -)', blankCut: '暗部去背留白阈值',
+        dither: '误差扩散抖动', invert: '反转明暗',
+        customSymLabel: '自定义符号集 (按暗→亮排列)', applyCustom: '套用自定义', presetPlusMinus: '仅加减符号 (+ -)',
+        symbolSelect: '内置 18 符号开关', symAll: '全选 18 符', symLines: '纯线条 \\ / | -', symDense: '高密度 @ # $',
+        emojiPaletteLabel: 'Emoji 调色盘组合', emojiFull: '全彩图腾 (36色)', emojiHearts: '爱心色块 ❤️',
+        emojiSquares: '几何方块 🟦', emojiFaces: '表情符号 😀', applyEmoji: '套用自订 Emoji 集',
+        statTitle: '当前矩阵符号统计', toolMode: '画布互动模式', toolPan: '✋ 拖拽 / 双指放大',
+        toolBrush: '🖌️ 单格修补笔', undo: '↩️ 撤销', pickChar: '选择修补符号 / Emoji',
+        cameraSource: '实时摄像头与默认测试图', toggleCam: '📹 开启/关闭镜头', resetSample: '🖼️ 重载默认测试图',
+        langLabel: '界面语言 (Language)',
+        exportHeader: '导出无损文件 (HTML / MP4 / PDF / JPG / PNG)',
+        exportNote: '导出的 HTML 内置独立 Viewport 双指无损放大与平移引擎，开启后双手放大检视符号或 Emoji 细节时，完全不会破坏排版或导致变形模糊。若当前载入的是视频，可直接导出动态符号/Emoji 视频文件。',
+        expHtml: '⬇️ 下载可双手放大 HTML', copyHtml: '📋 复制双手放大 HTML 码',
+        expPdf: '📄 下载 PDF 文档 (.pdf)', expJpg: '🖼️ 下载 JPG 图片 (.jpg)',
+        expPng: '🖼️ 下载 PNG 图片 (.png)', copyTxt: '📝 复制纯符号 / Emoji 文字',
+        vidExpTitle: '🎬 动态视频转符号/Emoji 导出', expVideo: '⏺️ 录制并下载视频 (MP4 / WebM)',
+        copiedMsg: '已复制到剪贴板'
+      },
+      'en': {
+        loadMedia: 'Load Image/Video', export: 'Export File',
+        zoomHint: 'Pinch / Wheel: Independent Lossless Zoom (Aspect-Locked) | Drag: Pan',
+        tabParams: 'Parameters', tabSymbols: 'Symbols / Emoji', tabTools: 'Tools / Lang',
+        renderEngine: 'Render Engine Mode', modeSymbol: 'Symbol Matrix', modeEmoji: '😀 Emoji Mosaic',
+        colorMode: 'Preview & Export Color Mode', bwDark: 'White on Black', bwLight: 'Black on White', origColor: 'Original Color',
+        underlayLabel: 'Original Image Underlay Opacity',
+        density: 'Grid Width (Columns)', contrast: 'Contrast', brightness: 'Brightness',
+        gamma: 'Gamma Correction', edgeMix: 'Edge Line Mapping (\\ / | -)', blankCut: 'Shadow Blank Cutoff',
+        dither: 'Error Dithering', invert: 'Invert Luma',
+        customSymLabel: 'Custom Symbol Set (Dark -> Light)', applyCustom: 'Apply Custom', presetPlusMinus: 'Plus & Minus Only (+ -)',
+        symbolSelect: 'Built-in 18 Symbols', symAll: 'All 18', symLines: 'Lines \\ / | -', symDense: 'Dense @ # $',
+        emojiPaletteLabel: 'Emoji Palette Set', emojiFull: 'Full Color (36)', emojiHearts: 'Hearts ❤️',
+        emojiSquares: 'Squares 🟦', emojiFaces: 'Faces 😀', applyEmoji: 'Apply Custom Emojis',
+        statTitle: 'Live Matrix Distribution', toolMode: 'Viewport Tool', toolPan: '✋ Pan & Pinch Zoom',
+        toolBrush: '🖌️ Single-Cell Brush', undo: '↩️ Undo', pickChar: 'Brush Symbol / Emoji',
+        cameraSource: 'Live Camera & Sample Image', toggleCam: '📹 Toggle Camera', resetSample: '🖼️ Reset Sample Image',
+        langLabel: 'Language',
+        exportHeader: 'Export Lossless Files (HTML / MP4 / PDF / JPG / PNG)',
+        exportNote: 'Exported HTML includes an isolated pinch-zoom viewport so two-finger zooming stays crisp without breaking page layout. Videos can be recorded and exported directly.',
+        expHtml: '⬇️ Download Pinch-Zoom HTML', copyHtml: '📋 Copy Pinch-Zoom HTML',
+        expPdf: '📄 Download PDF (.pdf)', expJpg: '🖼️ Download JPG (.jpg)',
+        expPng: '🖼️ Download PNG (.png)', copyTxt: '📝 Copy Plain Text / Emoji',
+        vidExpTitle: '🎬 Video-to-Symbol/Emoji Export', expVideo: '⏺️ Record & Export Video (MP4 / WebM)',
+        copiedMsg: 'Copied to clipboard'
+      }
+    },
+    t(k) { return (this.data[this.lang] && this.data[this.lang][k]) || k; },
+    apply() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = this.t(el.getAttribute('data-i18n'));
+      });
+    }
+  };
+
+  const NativePDFBuilder = {
+    fromCanvas(canvas) {
+      const imgDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const base64 = imgDataUrl.split(',')[1];
+      const rawBin = atob(base64);
+      const imgBytes = new Uint8Array(rawBin.length);
+      for (let i = 0; i < rawBin.length; i++) imgBytes[i] = rawBin.charCodeAt(i);
+
+      const w = canvas.width, h = canvas.height;
+      const scale = Math.min(842 / w, 842 / h);
+      const pw = Math.round(w * scale), ph = Math.round(h * scale);
+
+      const enc = new TextEncoder();
+      const parts = [], offsets = [0];
+      let byteLen = 0;
+
+      const pushStr = (s) => { const b = enc.encode(s); parts.push(b); byteLen += b.length; };
+      const pushBytes = (b) => { parts.push(b); byteLen += b.length; };
+
+      pushStr('%PDF-1.4\n');
+      offsets.push(byteLen); pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+      offsets.push(byteLen); pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+      offsets.push(byteLen); pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im0 4 0 R >> >> /MediaBox [0 0 ${pw} ${ph}] /Contents 5 0 R >>\nendobj\n`);
+      offsets.push(byteLen); pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`);
+      pushBytes(imgBytes);
+      pushStr('\nendstream\nendobj\n');
+
+      const streamCmd = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q\n`;
+      offsets.push(byteLen); pushStr(`5 0 obj\n<< /Length ${streamCmd.length} >>\nstream\n${streamCmd}endstream\nendobj\n`);
+
+      const xrefPos = byteLen;
+      pushStr(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
+      for (let i = 1; i < offsets.length; i++) {
+        pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+      }
+      pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+      return new Blob(parts, { type: 'application/pdf' });
+    }
+  };
+
+  /**
+   * Independent Aspect-Locked Viewport:
+   * Pattern proportions are strictly locked to the source media aspect ratio,
+   * never stretched or distorted by screen/window dimensions.
+   */
+  const Viewport = {
+    zoom: 1.0,
+    tx: 20,
+    ty: 70,
+    minZoom: 0.25,
+    maxZoom: 24.0,
+    baseSize: 12,
+    dragging: false,
+    lx: 0,
+    ly: 0,
+    pinchDist: 0,
+    pinchCenter: { x: 0, y: 0 },
+
+    getCellWidth() {
+      return this.baseSize * this.zoom * (ConverterApp.engineMode === 'emoji' ? 1.0 : 0.62);
+    },
+
+    getCellHeight() {
+      return this.baseSize * this.zoom;
+    },
+
+    resetToNativeCenter(viewW, viewH, cols, rows) {
+      const w = viewW || window.innerWidth || 800;
+      const h = viewH || window.innerHeight || 600;
+      if (!cols || !rows) return;
+      this.zoom = 1.0;
+      const contentW = cols * this.getCellWidth();
+      const contentH = rows * this.getCellHeight();
+      const topOffset = 64;
+      const bottomOffset = w <= 768 ? 245 : 20;
+      const rightOffset = w <= 768 ? 0 : 320;
+      const usableW = Math.max(100, w - rightOffset);
+      const usableH = Math.max(100, h - topOffset - bottomOffset);
+
+      this.tx = Math.round((usableW - contentW) / 2);
+      this.ty = Math.round(topOffset + (usableH - contentH) / 2);
+      this.updateLabel();
+    },
+
+    zoomAt(factor, px, py) {
+      if (!isFinite(factor) || factor <= 0) return;
+      const prev = this.zoom;
+      const next = Math.max(this.minZoom, Math.min(this.maxZoom, prev * factor));
+      if (Math.abs(next - prev) < 0.0001) return;
+      const ratio = next / prev;
+      this.tx = px - (px - this.tx) * ratio;
+      this.ty = py - (py - this.ty) * ratio;
+      this.zoom = next;
+      this.updateLabel();
+    },
+
+    updateLabel() {
+      const el = document.getElementById('zoomText');
+      if (el) el.textContent = this.zoom.toFixed(2) + 'x';
+    }
+  };
+
+  const ConverterApp = {
+    canvas: document.getElementById('previewCanvas'),
+    ctx: null,
+    offCanvas: document.createElement('canvas'),
+    offCtx: null,
+    width: window.innerWidth || 800,
+    height: window.innerHeight || 600,
+    dpr: 1,
+
+    mediaType: 'image',
+    sourceImg: null,
+    videoEl: null,
+    camStream: null,
+
+    cols: 80,
+    rows: 50,
+    grid: [],
+    history: [],
+
+    engineMode: 'symbol',
+    colorMode: 'bw-dark',
+    underlayOpacity: 0.22,
+
+    density: 80,
+    contrast: 1.15,
+    brightness: 0,
+    gamma: 1.0,
+    edgeMix: 0.30,
+    blankCutoff: 0.0,
+    dither: false,
+    invert: false,
+
+    enabledSymbols: new Set(SYMBOLS_18),
+    customSymbolsList: null,
+    emojiSetKey: 'full',
+    customEmojiList: null,
+
+    tool: 'pan',
+    brushChar: '@',
+    isRecordingVideo: false,
+
+    // 复用一张 export canvas，避免录制时每帧新建造成 GC 抖动
+    _reusableExportCanvas: null,
+
+    init() {
+      this.ctx = this.canvas.getContext('2d');
+      this.offCtx = this.offCanvas.getContext('2d', { willReadFrequently: true });
+
+      this.resizeCanvasBuffer();
+      this.createDefaultSample();
+      this.processFrame(true);
+      this.bindCanvasEvents();
+      this.bindUIEvents();
+      I18n.apply();
+
+      // Resize only updates canvas pixel dimensions without altering zoom or pattern aspect ratio
+      window.addEventListener('resize', () => this.resizeCanvasBuffer());
+      requestAnimationFrame(() => this.renderLoop());
+    },
+
+    resizeCanvasBuffer() {
+      const newW = window.innerWidth || document.documentElement.clientWidth || 800;
+      const newH = window.innerHeight || document.documentElement.clientHeight || 600;
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.width = newW;
+      this.height = newH;
+      this.canvas.width = Math.round(newW * this.dpr);
+      this.canvas.height = Math.round(newH * this.dpr);
+    },
+
+    notify(msg) {
+      const el = document.getElementById('statusBanner');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(this._notifyTimer);
+      this._notifyTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+    },
+
+    createDefaultSample() {
+      this.stopMediaStreams();
+      this.mediaType = 'image';
+      document.getElementById('videoBar').classList.remove('visible');
+      document.getElementById('videoExportBox').style.display = 'none';
+
+      const c = document.createElement('canvas');
+      c.width = 400;
+      c.height = 300;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 400, 300);
+      grad.addColorStop(0, '#0F172A');
+      grad.addColorStop(0.5, '#3B82F6');
+      grad.addColorStop(1, '#F59E0B');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 400, 300);
+
+      const rad = ctx.createRadialGradient(200, 150, 10, 200, 150, 120);
+      rad.addColorStop(0, '#FFFFFF');
+      rad.addColorStop(0.45, '#38BDF8');
+      rad.addColorStop(0.8, '#1E293B');
+      rad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(200, 150, 120, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(200, 45);
+      ctx.lineTo(305, 225);
+      ctx.lineTo(95, 225);
+      ctx.closePath();
+      ctx.stroke();
+
+      this.sourceImg = c;
+    },
+
+    stopMediaStreams() {
+      if (this.camStream) {
+        this.camStream.getTracks().forEach(t => t.stop());
+        this.camStream = null;
+      }
+      if (this.videoEl) {
+        this.videoEl.pause();
+        if (this.videoEl.src && this.videoEl.src.startsWith('blob:')) {
+          URL.revokeObjectURL(this.videoEl.src);
+        }
+        this.videoEl = null;
+      }
+    },
+
+    getActiveMediaElement() {
+      if (this.mediaType === 'image' && this.sourceImg) return this.sourceImg;
+      if ((this.mediaType === 'video' || this.mediaType === 'camera') && this.videoEl && this.videoEl.readyState >= 2) {
+        return this.videoEl;
+      }
+      return null;
+    },
+
+    getActiveAlphabet() {
+      if (this.customSymbolsList && this.customSymbolsList.length > 0) {
+        return this.customSymbolsList;
+      }
+      const arr = SYMBOLS_18.filter(ch => this.enabledSymbols.has(ch));
+      return arr.length > 0 ? arr : ['.'];
+    },
+
+    matchEmoji(r, g, b, lum) {
+      if (this.customEmojiList && this.customEmojiList.length > 0) {
+        const idx = Math.min(this.customEmojiList.length - 1, Math.floor(lum * this.customEmojiList.length));
+        return this.customEmojiList[idx];
+      }
+      const palette = EMOJI_SETS[this.emojiSetKey] || EMOJI_SETS.full;
+      let bestChar = palette[0].char;
+      let bestDist = Infinity;
+      for (let i = 0; i < palette.length; i++) {
+        const p = palette[i];
+        const dr = r - p.r, dg = g - p.g, db = b - p.b;
+        const dist = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestChar = p.char;
+        }
+      }
+      return bestChar;
+    },
+
+    processFrame(resetView = false) {
+      const src = this.getActiveMediaElement();
+      if (!src) return;
+
+      const srcW = src.videoWidth || src.width || 320;
+      const srcH = src.videoHeight || src.height || 240;
+
+      const isEmoji = this.engineMode === 'emoji';
+      const aspect = srcH / Math.max(1, srcW);
+      this.cols = this.density;
+      // Lock grid row aspect ratio strictly to the source media's natural aspect ratio
+      const cellAspectCorrection = isEmoji ? 1.0 : 0.62;
+      this.rows = Math.max(8, Math.round(this.cols * aspect * cellAspectCorrection));
+
+      this.offCanvas.width = this.cols;
+      this.offCanvas.height = this.rows;
+      this.offCtx.clearRect(0, 0, this.cols, this.rows);
+      this.offCtx.drawImage(src, 0, 0, this.cols, this.rows);
+
+      const imgData = this.offCtx.getImageData(0, 0, this.cols, this.rows);
+      const data = imgData.data;
+      const total = this.cols * this.rows;
+
+      const lumBuf = new Float32Array(total);
+      for (let i = 0; i < total; i++) {
+        const r = data[i * 4];
+        const g = data[i * 4 + 1];
+        const b = data[i * 4 + 2];
+        const a = data[i * 4 + 3] / 255;
+        let l = ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * a;
+        l = Math.pow(Math.max(0, l), 1 / this.gamma);
+        l = (l - 0.5) * this.contrast + 0.5 + (this.brightness / 255);
+        if (this.invert) l = 1 - l;
+        lumBuf[i] = Math.max(0, Math.min(1, l));
+      }
+
+      if (this.dither) {
+        for (let y = 0; y < this.rows; y++) {
+          for (let x = 0; x < this.cols; x++) {
+            const idx = y * this.cols + x;
+            const oldP = lumBuf[idx];
+            const newP = Math.round(oldP * 8) / 8;
+            lumBuf[idx] = newP;
+            const err = oldP - newP;
+            if (x + 1 < this.cols) lumBuf[idx + 1] += err * 7 / 16;
+            if (y + 1 < this.rows) {
+              if (x > 0) lumBuf[idx + this.cols - 1] += err * 3 / 16;
+              lumBuf[idx + this.cols] += err * 5 / 16;
+              if (x + 1 < this.cols) lumBuf[idx + this.cols + 1] += err * 1 / 16;
+            }
+          }
+        }
+      }
+
+      const alphabet = this.getActiveAlphabet();
+      const counts = {};
+
+      const nextGrid = new Array(this.rows);
+      for (let y = 0; y < this.rows; y++) {
+        const rowArr = new Array(this.cols);
+        for (let x = 0; x < this.cols; x++) {
+          const idx = y * this.cols + x;
+          const r = data[idx * 4];
+          const g = data[idx * 4 + 1];
+          const b = data[idx * 4 + 2];
+          const l = Math.max(0, Math.min(1, lumBuf[idx]));
+
+          const adj = (c) => {
+            let v = c / 255;
+            v = Math.pow(Math.max(0, v), 1 / this.gamma);
+            v = (v - 0.5) * this.contrast + 0.5 + (this.brightness / 255);
+            if (this.invert) v = 1 - v;
+            return Math.max(0, Math.min(255, Math.round(v * 255)));
+          };
+          const ar = adj(r), ag = adj(g), ab = adj(b);
+
+          let ch = isEmoji ? ' ' : ' ';
+          if (l >= this.blankCutoff) {
+            if (isEmoji) {
+              ch = this.matchEmoji(ar, ag, ab, l);
+            } else {
+              let edgeChar = null;
+              if (!this.customSymbolsList && this.edgeMix > 0 && x > 0 && x < this.cols - 1 && y > 0 && y < this.rows - 1) {
+                const gx = lumBuf[idx + 1] - lumBuf[idx - 1];
+                const gy = lumBuf[idx + this.cols] - lumBuf[idx - this.cols];
+                const mag = Math.hypot(gx, gy);
+                if (mag > (1.05 - this.edgeMix) * 0.52) {
+                  const deg = Math.atan2(gy, gx) * (180 / Math.PI);
+                  if ((deg > 22 && deg < 68) || (deg < -112 && deg > -158)) edgeChar = '/';
+                  else if ((deg > 112 && deg < 158) || (deg < -22 && deg > -68)) edgeChar = '\\';
+                  else if (Math.abs(gx) > Math.abs(gy)) edgeChar = '|';
+                  else edgeChar = '-';
+                }
+              }
+
+              if (edgeChar && this.enabledSymbols.has(edgeChar)) {
+                ch = edgeChar;
+              } else {
+                const norm = (l - this.blankCutoff) / Math.max(0.001, 1 - this.blankCutoff);
+                const cIdx = Math.min(alphabet.length - 1, Math.floor(norm * alphabet.length));
+                ch = alphabet[cIdx];
+              }
+            }
+            counts[ch] = (counts[ch] || 0) + 1;
+          }
+
+          rowArr[x] = { char: ch, r: ar, g: ag, b: ab, lum: l };
+        }
+        nextGrid[y] = rowArr;
+      }
+
+      this.grid = nextGrid;
+      document.getElementById('gridText').textContent = `${this.cols}x${this.rows}`;
+      if (this.mediaType === 'image') {
+        this.updateStatsUI(counts, total);
+      }
+
+      if (resetView) {
+        Viewport.resetToNativeCenter(this.width, this.height, this.cols, this.rows);
+      }
+    },
+
+    updateStatsUI(counts, total) {
+      const box = document.getElementById('statBox');
+      if (!box) return;
+      const items = Object.entries(counts)
+        .filter(([, v]) => v > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 9);
+      box.innerHTML = items.map(([ch, cnt]) => {
+        const pct = ((cnt / total) * 100).toFixed(1);
+        return `<b style="color:#fff">${ch}</b>: ${cnt} (${pct}%)`;
+      }).join('  |  ');
+    },
+
+    renderLoop() {
+      if (this.mediaType === 'video' && this.videoEl) {
+        if (!this.videoEl.paused && !this.videoEl.ended) {
+          this.processFrame(false);
+          this.updateVideoProgressUI();
+        }
+      } else if (this.mediaType === 'camera' && this.videoEl) {
+        this.processFrame(false);
+      }
+
+      this.drawMainCanvas();
+      requestAnimationFrame(() => this.renderLoop());
+    },
+
+    drawMainCanvas() {
+      const ctx = this.ctx;
+      if (!ctx || !this.width || !this.height) return;
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+
+      const isEmoji = this.engineMode === 'emoji';
+      const isLight = this.colorMode === 'bw-light';
+      ctx.fillStyle = isLight ? '#FFFFFF' : '#0A0B0D';
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      if (!this.grid || this.grid.length === 0) {
+        ctx.restore();
+        return;
+      }
+
+      const cellW = Viewport.getCellWidth();
+      const cellH = Viewport.getCellHeight();
+      const fontSize = cellH;
+      const totalW = this.cols * cellW;
+      const totalH = this.rows * cellH;
+
+      // Draw faint original image/video underlay underneath symbols
+      const mediaSrc = this.getActiveMediaElement();
+      if (mediaSrc && this.underlayOpacity > 0) {
+        ctx.save();
+        ctx.globalAlpha = this.underlayOpacity;
+        ctx.drawImage(mediaSrc, Viewport.tx, Viewport.ty, totalW, totalH);
+        ctx.restore();
+      }
+
+      const startCol = Math.max(0, Math.floor(-Viewport.tx / cellW) - 1);
+      const endCol = Math.min(this.cols - 1, Math.ceil((this.width - Viewport.tx) / cellW) + 1);
+      const startRow = Math.max(0, Math.floor(-Viewport.ty / cellH) - 1);
+      const endRow = Math.min(this.rows - 1, Math.ceil((this.height - Viewport.ty) / cellH) + 1);
+
+      if (isEmoji) {
+        ctx.font = `${(fontSize * 0.92).toFixed(1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      } else {
+        ctx.font = `bold ${fontSize.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace`;
+      }
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+
+      if (!isEmoji && this.colorMode !== 'color') {
+        ctx.fillStyle = isLight ? '#111827' : '#F9FAFB';
+      }
+
+      for (let y = startRow; y <= endRow; y++) {
+        const row = this.grid[y];
+        if (!row) continue;
+        const drawY = Viewport.ty + y * cellH;
+        for (let x = startCol; x <= endCol; x++) {
+          const cell = row[x];
+          if (!cell || cell.char === ' ' || cell.char === ' ') continue;
+          const drawX = Viewport.tx + x * cellW;
+          if (!isEmoji && this.colorMode === 'color') {
+            ctx.fillStyle = `rgb(${cell.r},${cell.g},${cell.b})`;
+          }
+          ctx.fillText(cell.char, drawX, drawY);
+        }
+      }
+
+      ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(
+        Viewport.tx - 4,
+        Viewport.ty - 4,
+        totalW + 8,
+        totalH + 8
+      );
+
+      ctx.restore();
+    },
+
+    /**
+     * @param {number} scaleMultiplier
+     * @param {HTMLCanvasElement|null} targetCanvas 若提供，复用该 canvas，避免重复创建
+     */
+    renderFullExportCanvas(scaleMultiplier = 1, targetCanvas = null) {
+      const isEmoji = this.engineMode === 'emoji';
+      const fontSize = 12 * scaleMultiplier;
+      const cellW = fontSize * (isEmoji ? 1.0 : 0.62);
+      const cellH = fontSize;
+      const pad = 16 * scaleMultiplier;
+
+      const contentW = this.cols * cellW;
+      const contentH = this.rows * cellH;
+      const outW = Math.max(16, Math.round(contentW + pad * 2));
+      const outH = Math.max(16, Math.round(contentH + pad * 2));
+
+      const expCanvas = targetCanvas || document.createElement('canvas');
+      if (expCanvas.width !== outW || expCanvas.height !== outH) {
+        expCanvas.width = outW;
+        expCanvas.height = outH;
+      }
+      const ectx = expCanvas.getContext('2d');
+      ectx.clearRect(0, 0, outW, outH);
+
+      const isLight = this.colorMode === 'bw-light';
+      ectx.fillStyle = isLight ? '#FFFFFF' : '#0A0B0D';
+      ectx.fillRect(0, 0, outW, outH);
+
+      const mediaSrc = this.getActiveMediaElement();
+      if (mediaSrc && this.underlayOpacity > 0) {
+        ectx.save();
+        ectx.globalAlpha = this.underlayOpacity;
+        ectx.drawImage(mediaSrc, pad, pad, contentW, contentH);
+        ectx.restore();
+      }
+
+      if (isEmoji) {
+        ectx.font = `${(fontSize * 0.92).toFixed(1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      } else {
+        ectx.font = `bold ${fontSize}px ui-monospace, Menlo, Consolas, "Courier New", monospace`;
+      }
+      ectx.textBaseline = 'top';
+      if (!isEmoji && this.colorMode !== 'color') {
+        ectx.fillStyle = isLight ? '#111827' : '#F9FAFB';
+      }
+
+      for (let y = 0; y < this.rows; y++) {
+        const row = this.grid[y];
+        if (!row) continue;
+        const dy = pad + y * cellH;
+        for (let x = 0; x < this.cols; x++) {
+          const cell = row[x];
+          if (!cell || cell.char === ' ' || cell.char === ' ') continue;
+          if (!isEmoji && this.colorMode === 'color') {
+            ectx.fillStyle = `rgb(${cell.r},${cell.g},${cell.b})`;
+          }
+          ectx.fillText(cell.char, pad + x * cellW, dy);
+        }
+      }
+      return expCanvas;
+    },
+
+    exportPlainText() {
+      return this.grid.map(row => row.map(c => c.char).join('')).join('\n');
+    },
+
+    exportStandaloneHtml() {
+      const isEmoji = this.engineMode === 'emoji';
+      const isLight = this.colorMode === 'bw-light';
+      const bgHex = isLight ? '#FFFFFF' : '#0A0B0D';
+      const fgHex = isLight ? '#111827' : '#F9FAFB';
+      const fontCss = isEmoji
+        ? `'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif`
+        : `'Courier New', Courier, monospace`;
+
+      // Proper HTML escaping (the original inline version had a broken `esc`)
+      const esc = (s) => s
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      let bodyArtHtml = '';
+
+      if (!isEmoji && this.colorMode === 'color') {
+        bodyArtHtml = this.grid.map(row =>
+          row.map(c => c.char === ' '
+            ? ' '
+            : `<span style="color:rgb(${c.r},${c.g},${c.b})">${esc(c.char)}</span>`
+          ).join('')
+        ).join('\n');
+      } else {
+        bodyArtHtml = esc(this.exportPlainText());
+      }
+
+      const closeScriptTag = '<' + '/script>';
+
+      return [
+        '<!DOCTYPE html>',
+        '<html lang="zh-TW">',
+        '<head>',
+        '<meta charset="UTF-8">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">',
+        '<title>Symbol & Emoji Art Output (Pinch-Zoom Ready)</title>',
+        '<style>',
+        `  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:${bgHex};color:${fgHex};touch-action:none;font-family:${fontCss};}`,
+        '  #ctrl{position:fixed;top:10px;right:10px;z-index:10;background:rgba(20,20,24,0.75);color:#fff;padding:5px 10px;border-radius:6px;font-size:12px;border:1px solid rgba(255,255,255,0.2);font-family:sans-serif;}',
+        '  #ctrl button{background:#3B82F6;color:#fff;border:none;padding:3px 8px;border-radius:4px;cursor:pointer;margin-left:6px;}',
+        '  #stage{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;}',
+        `  #art{margin:0;line-height:${isEmoji ? '1.1' : '1.05'};font-size:11px;font-weight:bold;white-space:pre;transform-origin:center center;will-change:transform;}`,
+        '</style>',
+        '</head>',
+        '<body>',
+        '<div id="ctrl">ZOOM: <span id="zv">1.0x</span><button onclick="rst()">1:1</button></div>',
+        `<div id="stage"><pre id="art">${bodyArtHtml}</pre></div>`,
+        '<script>',
+        'let s=1,tx=0,ty=0,drag=false,lx=0,ly=0,pd=0;',
+        'const el=document.getElementById("art"),st=document.getElementById("stage"),zv=document.getElementById("zv");',
+        'function upd(){el.style.transform="translate("+tx+"px,"+ty+"px) scale("+s+")";zv.textContent=s.toFixed(1)+"x";}',
+        'function rst(){s=1;tx=0;ty=0;upd();}',
+        'st.addEventListener("wheel",e=>{e.preventDefault();s=Math.max(0.2,Math.min(20,s*(e.deltaY<0?1.15:0.87)));upd();},{passive:false});',
+        'st.addEventListener("mousedown",e=>{drag=true;lx=e.clientX;ly=e.clientY;});',
+        'window.addEventListener("mousemove",e=>{if(!drag)return;tx+=e.clientX-lx;ty+=e.clientY-ly;lx=e.clientX;ly=e.clientY;upd();});',
+        'window.addEventListener("mouseup",()=>drag=false);',
+        'st.addEventListener("touchstart",e=>{e.preventDefault();if(e.touches.length===1){drag=true;lx=e.touches[0].clientX;ly=e.touches[0].clientY;}else if(e.touches.length===2){drag=false;pd=Math.hypot(e.touches[1].clientX-e.touches[0].clientX,e.touches[1].clientY-e.touches[0].clientY);}},{passive:false});',
+        'st.addEventListener("touchmove",e=>{e.preventDefault();if(e.touches.length===1&&drag){tx+=e.touches[0].clientX-lx;ty+=e.touches[0].clientY-ly;lx=e.touches[0].clientX;ly=e.touches[0].clientY;upd();}else if(e.touches.length===2&&pd>0){const nd=Math.hypot(e.touches[1].clientX-e.touches[0].clientX,e.touches[1].clientY-e.touches[0].clientY);s=Math.max(0.2,Math.min(20,s*(nd/pd)));pd=nd;upd();}},{passive:false});',
+        closeScriptTag,
+        '</body>',
+        '</html>'
+      ].join('\n');
+    },
+
+    async exportSymbolVideo() {
+      if (this.mediaType !== 'video' || !this.videoEl || this.isRecordingVideo) return;
+
+      this.isRecordingVideo = true;
+      const statusEl = document.getElementById('vidRecStatus');
+      const btn = document.getElementById('btnExpVideo');
+      btn.disabled = true;
+
+      const wasLooping = this.videoEl.loop;
+      const wasPaused = this.videoEl.paused;
+      const videoEl = this.videoEl;
+
+      let recorder = null;
+
+      try {
+        // Reuse a single export canvas to avoid per-frame allocations
+        if (!this._reusableExportCanvas) {
+          this._reusableExportCanvas = document.createElement('canvas');
+        }
+        const exportCanvas = this._reusableExportCanvas;
+        this.renderFullExportCanvas(1, exportCanvas);
+
+        const recCanvas = document.createElement('canvas');
+        recCanvas.width = exportCanvas.width % 2 === 0 ? exportCanvas.width : exportCanvas.width + 1;
+        recCanvas.height = exportCanvas.height % 2 === 0 ? exportCanvas.height : exportCanvas.height + 1;
+        const rctx = recCanvas.getContext('2d');
+
+        const mimeCandidates = [
+          'video/mp4;codecs=avc1',
+          'video/mp4',
+          'video/webm;codecs=vp9',
+          'video/webm'
+        ];
+        const mimeType = mimeCandidates.find(m => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || 'video/webm';
+        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+        const stream = recCanvas.captureStream(24);
+        recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4000000 });
+        const chunks = [];
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+        videoEl.loop = false;
+        videoEl.pause();
+
+        // Safely seek to 0 with a timeout fallback: setting currentTime to its
+        // current value (0) does NOT fire `seeked` per spec, so we must not
+        // rely on that event alone.
+        await new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            videoEl.removeEventListener('seeked', finish);
+            resolve();
+          };
+          videoEl.addEventListener('seeked', finish);
+          try {
+            videoEl.currentTime = 0;
+          } catch (_) {
+            finish();
+            return;
+          }
+          setTimeout(finish, 400);
+        });
+
+        recorder.start();
+        await videoEl.play();
+
+        await new Promise((resolve) => {
+          const drawRecFrame = () => {
+            if (!this.isRecordingVideo) { resolve(); return; }
+            try {
+              this.processFrame(false);
+              this.renderFullExportCanvas(1, exportCanvas);
+              rctx.clearRect(0, 0, recCanvas.width, recCanvas.height);
+              rctx.drawImage(exportCanvas, 0, 0);
+
+              const dur = Number.isFinite(videoEl.duration) ? videoEl.duration : 0;
+              const pct = dur > 0
+                ? Math.min(100, Math.round((videoEl.currentTime / dur) * 100))
+                : 0;
+              statusEl.textContent = `${pct}%`;
+            } catch (err) {
+              console.error('Frame draw failed', err);
+            }
+
+            if (videoEl.ended || (Number.isFinite(videoEl.duration) && videoEl.currentTime >= videoEl.duration)) {
+              resolve();
+            } else {
+              requestAnimationFrame(drawRecFrame);
+            }
+          };
+          requestAnimationFrame(drawRecFrame);
+        });
+
+        await new Promise((resolve) => {
+          recorder.onstop = () => {
+            try {
+              const blob = new Blob(chunks, { type: mimeType });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `SymbolEmojiVideo_${Date.now()}.${ext}`;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              statusEl.textContent = `Done (.${ext})`;
+            } catch (err) {
+              console.error('Export failed', err);
+              statusEl.textContent = 'Error';
+            }
+            resolve();
+          };
+          try {
+            if (recorder.state !== 'inactive') recorder.stop();
+            else resolve();
+          } catch (_) {
+            resolve();
+          }
+        });
+      } catch (err) {
+        console.error('Video export error', err);
+        this.notify('影片匯出失敗');
+        statusEl.textContent = 'Error';
+      } finally {
+        this.isRecordingVideo = false;
+        if (videoEl) {
+          videoEl.loop = wasLooping;
+          // Only resume if it was actually playing before
+          if (!wasPaused) {
+            try { videoEl.play(); } catch (_) {}
+          }
+        }
+        btn.disabled = false;
+        if (statusEl.textContent === 'Error') {
+          setTimeout(() => { if (!this.isRecordingVideo) statusEl.textContent = 'Ready'; }, 1500);
+        }
+      }
+    },
+
+    loadMediaFile(file) {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+
+      if (isVid) {
+        this.stopMediaStreams();
+        this.mediaType = 'video';
+        const v = document.createElement('video');
+        v.src = url;
+        v.loop = true;
+        v.muted = true;
+        v.playsInline = true;
+        v.onloadeddata = () => {
+          this.videoEl = v;
+          document.getElementById('videoBar').classList.add('visible');
+          document.getElementById('videoExportBox').style.display = 'flex';
+          document.getElementById('btnPlayPause').textContent = '⏸';
+          v.play();
+          this.processFrame(true);
+        };
+      } else {
+        this.stopMediaStreams();
+        this.mediaType = 'image';
+        document.getElementById('videoBar').classList.remove('visible');
+        document.getElementById('videoExportBox').style.display = 'none';
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 640;
+          let w = img.naturalWidth || img.width || 400;
+          let h = img.naturalHeight || img.height || 300;
+          if (w > maxDim || h > maxDim) {
+            const r = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * r);
+            h = Math.round(h * r);
+          }
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ictx = c.getContext('2d');
+          ictx.fillStyle = '#000000';
+          ictx.fillRect(0, 0, w, h);
+          ictx.drawImage(img, 0, 0, w, h);
+          this.sourceImg = c;
+          URL.revokeObjectURL(url);
+          this.processFrame(true);
+        };
+        img.onerror = () => {
+          this.notify('無法讀取此圖片格式');
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      }
+    },
+
+    updateVideoProgressUI() {
+      if (!this.videoEl) return;
+      const cur = this.videoEl.currentTime || 0;
+      const dur = this.videoEl.duration || 1;
+      document.getElementById('videoSeek').value = (cur / dur) * 100;
+      const fmt = (s) => {
+        const m = Math.floor(s / 60);
+        const sec = Math.floor(s % 60);
+        return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+      };
+      document.getElementById('videoTime').textContent = `${fmt(cur)} / ${fmt(dur)}`;
+    },
+
+    paintBrushAt(sx, sy, saveUndo = false) {
+      const cellW = Viewport.getCellWidth();
+      const cellH = Viewport.getCellHeight();
+      const gx = Math.floor((sx - Viewport.tx) / cellW);
+      const gy = Math.floor((sy - Viewport.ty) / cellH);
+
+      if (gy >= 0 && gy < this.rows && gx >= 0 && gx < this.cols) {
+        if (saveUndo) {
+          this.history.push(this.grid.map(r => r.map(c => c.char)));
+          if (this.history.length > 20) this.history.shift();
+        }
+        this.grid[gy][gx].char = this.brushChar;
+      }
+    },
+
+    bindCanvasEvents() {
+      const c = this.canvas;
+
+      // Prevent Safari native pinch-to-zoom on document
+      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
+      c.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        Viewport.zoomAt(e.deltaY < 0 ? 1.15 : 0.87, e.clientX, e.clientY);
+      }, { passive: false });
+
+      c.addEventListener('mousedown', (e) => {
+        Viewport.dragging = true;
+        if (this.tool === 'pan' || e.button === 1) {
+          Viewport.lx = e.clientX;
+          Viewport.ly = e.clientY;
+          c.classList.add('grabbing');
+        } else {
+          this.paintBrushAt(e.clientX, e.clientY, true);
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!Viewport.dragging) return;
+        if (this.tool === 'pan') {
+          Viewport.tx += e.clientX - Viewport.lx;
+          Viewport.ty += e.clientY - Viewport.ly;
+          Viewport.lx = e.clientX;
+          Viewport.ly = e.clientY;
+        } else {
+          this.paintBrushAt(e.clientX, e.clientY, false);
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        Viewport.dragging = false;
+        c.classList.remove('grabbing');
+      });
+
+      c.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1) {
+          const t = e.touches[0];
+          Viewport.dragging = true;
+          Viewport.pinchDist = 0;
+          Viewport.lx = t.clientX;
+          Viewport.ly = t.clientY;
+          if (this.tool === 'brush') this.paintBrushAt(t.clientX, t.clientY, true);
+        } else if (e.touches.length >= 2) {
+          Viewport.dragging = false;
+          const t1 = e.touches[0], t2 = e.touches[1];
+          Viewport.pinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          Viewport.pinchCenter = { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
+        }
+      }, { passive: false });
+
+      c.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1 && Viewport.dragging) {
+          const t = e.touches[0];
+          if (this.tool === 'pan') {
+            Viewport.tx += t.clientX - Viewport.lx;
+            Viewport.ty += t.clientY - Viewport.ly;
+            Viewport.lx = t.clientX;
+            Viewport.ly = t.clientY;
+          } else {
+            this.paintBrushAt(t.clientX, t.clientY, false);
+          }
+        } else if (e.touches.length >= 2) {
+          const t1 = e.touches[0], t2 = e.touches[1];
+          const nd = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          const nc = { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
+          if (Viewport.pinchDist > 4 && nd > 4) {
+            Viewport.tx += nc.x - Viewport.pinchCenter.x;
+            Viewport.ty += nc.y - Viewport.pinchCenter.y;
+            Viewport.zoomAt(nd / Viewport.pinchDist, nc.x, nc.y);
+          }
+          Viewport.pinchDist = nd;
+          Viewport.pinchCenter = nc;
+        }
+      }, { passive: false });
+
+      c.addEventListener('touchend', (e) => {
+        if (e.touches.length === 1) {
+          Viewport.dragging = true;
+          Viewport.pinchDist = 0;
+          Viewport.lx = e.touches[0].clientX;
+          Viewport.ly = e.touches[0].clientY;
+        } else if (e.touches.length === 0) {
+          Viewport.dragging = false;
+          Viewport.pinchDist = 0;
+        }
+      });
+
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer.files[0]) this.loadMediaFile(e.dataTransfer.files[0]);
+      });
+      window.addEventListener('paste', (e) => {
+        const items = e.clipboardData?.items || [];
+        for (const it of items) {
+          if (it.type.startsWith('image/')) {
+            this.loadMediaFile(it.getAsFile());
+            break;
+          }
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        // Ignore shortcuts when typing in inputs / textareas / editable areas
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          this.undoBrush();
+        } else if (e.key.toLowerCase() === 'h') {
+          document.body.classList.toggle('ui-hidden');
+        }
+      });
+    },
+
+    undoBrush() {
+      if (this.history.length === 0) return;
+      const snap = this.history.pop();
+      for (let y = 0; y < Math.min(this.rows, snap.length); y++) {
+        for (let x = 0; x < Math.min(this.cols, snap[y].length); x++) {
+          this.grid[y][x].char = snap[y][x];
+        }
+      }
+    },
+
+    buildSymbolGrids() {
+      const sGrid = document.getElementById('symbolGrid');
+      const bGrid = document.getElementById('brushGrid');
+      sGrid.innerHTML = '';
+      bGrid.innerHTML = '';
+
+      SYMBOLS_18.forEach(ch => {
+        const el = document.createElement('div');
+        const isOn = !this.customSymbolsList && this.enabledSymbols.has(ch);
+        el.className = 'g-chip ' + (isOn ? 'on' : 'off');
+        el.textContent = ch;
+        el.onclick = () => {
+          this.customSymbolsList = null;
+          document.getElementById('customSymInput').value = '';
+          if (this.enabledSymbols.has(ch)) {
+            if (this.enabledSymbols.size > 1) this.enabledSymbols.delete(ch);
+          } else {
+            this.enabledSymbols.add(ch);
+          }
+          this.buildSymbolGrids();
+          this.processFrame(false);
+        };
+        sGrid.appendChild(el);
+      });
+
+      const brushItems = this.engineMode === 'emoji'
+        ? (this.customEmojiList || EMOJI_SETS[this.emojiSetKey].map(e => e.char)).slice(0, 18)
+        : this.getActiveAlphabet().slice(0, 18);
+
+      brushItems.forEach(ch => {
+        const bel = document.createElement('div');
+        bel.className = 'g-chip ' + (this.brushChar === ch ? 'on' : '');
+        bel.textContent = ch;
+        bel.onclick = () => {
+          this.brushChar = ch;
+          document.getElementById('curBrushChar').textContent = ch;
+          this.buildSymbolGrids();
+        };
+        bGrid.appendChild(bel);
+      });
+
+      document.getElementById('symbolCountText').textContent = this.customSymbolsList
+        ? `Custom (${this.customSymbolsList.length})`
+        : `${this.enabledSymbols.size}/18`;
+    },
+
+    switchEngineMode(mode) {
+      this.engineMode = mode;
+      document.querySelectorAll('.engine-mode-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-emode') === mode);
+      });
+
+      const isEmoji = mode === 'emoji';
+      document.getElementById('edgeGroup').style.display = isEmoji ? 'none' : 'flex';
+
+      if (isEmoji && this.density > 72) {
+        this.density = 48;
+        document.getElementById('rngDensity').value = 48;
+        document.getElementById('valDensity').textContent = '48';
+        this.brushChar = '❤️';
+        document.getElementById('curBrushChar').textContent = '❤️';
+      } else if (!isEmoji && this.density < 60) {
+        this.density = 80;
+        document.getElementById('rngDensity').value = 80;
+        document.getElementById('valDensity').textContent = '80';
+        this.brushChar = '@';
+        document.getElementById('curBrushChar').textContent = '@';
+      }
+
+      this.buildSymbolGrids();
+      this.processFrame(true);
+    },
+
+    bindUIEvents() {
+      this.buildSymbolGrids();
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const tab = btn.getAttribute('data-tab');
+          ['params', 'symbols', 'tools'].forEach(id => {
+            document.getElementById('tab-' + id).style.display = id === tab ? 'flex' : 'none';
+          });
+        };
+      });
+
+      document.querySelectorAll('.engine-mode-btn').forEach(btn => {
+        btn.onclick = () => this.switchEngineMode(btn.getAttribute('data-emode'));
+      });
+
+      const input = document.getElementById('mediaInput');
+      document.getElementById('btnLoadMedia').onclick = () => {
+        input.value = '';
+        input.click();
+      };
+      input.onchange = (e) => {
+        if (e.target.files && e.target.files[0]) {
+          this.loadMediaFile(e.target.files[0]);
+        }
+      };
+
+      document.getElementById('btnResetView').onclick = () => {
+        Viewport.resetToNativeCenter(this.width, this.height, this.cols, this.rows);
+      };
+      document.getElementById('btnToggleHud').onclick = () => {
+        document.body.classList.toggle('ui-hidden');
+      };
+
+      document.getElementById('btnPlayPause').onclick = (e) => {
+        if (!this.videoEl) return;
+        if (this.videoEl.paused) {
+          this.videoEl.play();
+          e.currentTarget.textContent = '⏸';
+        } else {
+          this.videoEl.pause();
+          e.currentTarget.textContent = '▶️';
+        }
+      };
+      document.getElementById('videoSeek').oninput = (e) => {
+        if (!this.videoEl || !this.videoEl.duration) return;
+        const videoEl = this.videoEl;
+        const target = (parseFloat(e.target.value) / 100) * videoEl.duration;
+        const handler = () => {
+          videoEl.removeEventListener('seeked', handler);
+          this.processFrame(false);
+          this.updateVideoProgressUI();
+        };
+        videoEl.addEventListener('seeked', handler);
+        // Fallback in case `seeked` never fires (e.g. currentTime unchanged)
+        setTimeout(() => {
+          videoEl.removeEventListener('seeked', handler);
+          this.processFrame(false);
+          this.updateVideoProgressUI();
+        }, 400);
+        try { videoEl.currentTime = target; } catch (_) {}
+      };
+
+      document.querySelectorAll('.color-mode-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.color-mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.colorMode = btn.getAttribute('data-cmode');
+        };
+      });
+
+      // Underlay Opacity Slider
+      const rngUnderlay = document.getElementById('rngUnderlay');
+      rngUnderlay.oninput = () => {
+        const pct = parseInt(rngUnderlay.value, 10);
+        this.underlayOpacity = pct / 100;
+        document.getElementById('valUnderlay').textContent = pct + '%';
+      };
+
+      const hookSlider = (id, labelId, prop, fmt = v => v) => {
+        const el = document.getElementById(id);
+        el.oninput = () => {
+          const v = parseFloat(el.value);
+          this[prop] = v;
+          document.getElementById(labelId).textContent = fmt(v);
+          this.processFrame(false);
+        };
+      };
+      hookSlider('rngDensity', 'valDensity', 'density', v => Math.round(v));
+      hookSlider('rngContrast', 'valContrast', 'contrast', v => v.toFixed(2));
+      hookSlider('rngBrightness', 'valBrightness', 'brightness', v => Math.round(v));
+      hookSlider('rngGamma', 'valGamma', 'gamma', v => v.toFixed(2));
+      hookSlider('rngEdge', 'valEdge', 'edgeMix', v => v.toFixed(2));
+      hookSlider('rngBlank', 'valBlank', 'blankCutoff', v => v.toFixed(2));
+
+      document.getElementById('btnDither').onclick = (e) => {
+        this.dither = !this.dither;
+        e.currentTarget.classList.toggle('active', this.dither);
+        this.processFrame(false);
+      };
+      document.getElementById('btnInvert').onclick = (e) => {
+        this.invert = !this.invert;
+        e.currentTarget.classList.toggle('active', this.invert);
+        this.processFrame(false);
+      };
+
+      document.getElementById('btnApplyCustom').onclick = () => {
+        const raw = document.getElementById('customSymInput').value;
+        const chars = Array.from(raw).filter(c => c !== '\n' && c !== '\r');
+        if (chars.length === 0) {
+          this.customSymbolsList = null;
+        } else {
+          this.customSymbolsList = chars;
+          this.brushChar = chars[chars.length - 1];
+          document.getElementById('curBrushChar').textContent = this.brushChar;
+        }
+        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
+        this.buildSymbolGrids();
+        this.processFrame(false);
+      };
+
+      document.getElementById('btnPresetPlusMinus').onclick = () => {
+        document.getElementById('customSymInput').value = '-+';
+        this.customSymbolsList = ['-', '+'];
+        this.brushChar = '+';
+        document.getElementById('curBrushChar').textContent = '+';
+        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
+        this.buildSymbolGrids();
+        this.processFrame(false);
+      };
+
+      document.getElementById('btnSymAll').onclick = () => {
+        this.customSymbolsList = null;
+        document.getElementById('customSymInput').value = '';
+        this.enabledSymbols = new Set(SYMBOLS_18);
+        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
+        this.buildSymbolGrids();
+        this.processFrame(false);
+      };
+      document.getElementById('btnSymLines').onclick = () => {
+        this.customSymbolsList = null;
+        document.getElementById('customSymInput').value = '';
+        this.enabledSymbols = new Set(['.', '-', '_', '|', '/', '\\', '<', '>']);
+        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
+        this.buildSymbolGrids();
+        this.processFrame(false);
+      };
+      document.getElementById('btnSymDense').onclick = () => {
+        this.customSymbolsList = null;
+        document.getElementById('customSymInput').value = '';
+        this.enabledSymbols = new Set([':', '+', '=', '*', '&', '$', '#', '@']);
+        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
+        this.buildSymbolGrids();
+        this.processFrame(false);
+      };
+
+      document.querySelectorAll('.emoji-set-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.emoji-set-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.emojiSetKey = btn.getAttribute('data-eset');
+          this.customEmojiList = null;
+          document.getElementById('emojiModeBadge').textContent = 'RGB 色彩匹配';
+          if (this.engineMode !== 'emoji') {
+            this.switchEngineMode('emoji');
+          } else {
+            this.buildSymbolGrids();
+            this.processFrame(false);
+          }
+        };
+      });
+
+      document.getElementById('btnApplyCustomEmoji').onclick = () => {
+        const raw = document.getElementById('customEmojiInput').value.trim();
+        const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter
+          ? new Intl.Segmenter('en', { granularity: 'grapheme' })
+          : null;
+        const list = segmenter
+          ? Array.from(segmenter.segment(raw), s => s.segment).filter(s => s.trim() !== '')
+          : Array.from(raw).filter(s => s.trim() !== '');
+
+        if (list.length > 0) {
+          this.customEmojiList = list;
+          document.getElementById('emojiModeBadge').textContent = `自訂 (${list.length})`;
+          this.brushChar = list[list.length - 1];
+          document.getElementById('curBrushChar').textContent = this.brushChar;
+          if (this.engineMode !== 'emoji') {
+            this.switchEngineMode('emoji');
+          } else {
+            this.buildSymbolGrids();
+            this.processFrame(false);
+          }
+        }
+      };
+
+      document.querySelectorAll('.tool-mode-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.tool-mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.tool = btn.getAttribute('data-tool');
+          // Use classList to preserve unrelated classes such as `grabbing`
+          this.canvas.classList.remove('tool-pan', 'tool-brush');
+          this.canvas.classList.add('tool-' + this.tool);
+          document.getElementById('brushPickerWrap').style.display = this.tool === 'brush' ? 'block' : 'none';
+        };
+      });
+      document.getElementById('btnUndo').onclick = () => this.undoBrush();
+
+      document.getElementById('btnCamera').onclick = async () => {
+        if (this.mediaType === 'camera') {
+          this.createDefaultSample();
+          this.processFrame(true);
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          this.stopMediaStreams();
+          this.mediaType = 'camera';
+          this.camStream = stream;
+          const v = document.createElement('video');
+          v.srcObject = stream;
+          v.muted = true;
+          v.playsInline = true;
+          await v.play();
+          this.videoEl = v;
+          document.getElementById('videoBar').classList.remove('visible');
+          document.getElementById('videoExportBox').style.display = 'none';
+          this.processFrame(true);
+        } catch (err) {
+          this.notify('無法存取攝影機');
+        }
+      };
+
+      document.getElementById('btnSampleImg').onclick = () => {
+        this.createDefaultSample();
+        this.processFrame(true);
+      };
+
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          I18n.lang = btn.getAttribute('data-lang');
+          I18n.apply();
+        };
+      });
+
+      const modal = document.getElementById('exportModal');
+      const codeOut = document.getElementById('codePreview');
+
+      document.getElementById('btnOpenExport').onclick = () => {
+        codeOut.value = this.exportStandaloneHtml();
+        modal.classList.add('open');
+      };
+      document.getElementById('btnCloseExport').onclick = () => modal.classList.remove('open');
+
+      const triggerDownload = (blob, filename) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      };
+
+      document.getElementById('btnExpHtml').onclick = () => {
+        const html = this.exportStandaloneHtml();
+        codeOut.value = html;
+        triggerDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), `SymbolEmojiArt_${Date.now()}.html`);
+      };
+
+      document.getElementById('btnCopyHtml').onclick = () => {
+        const html = this.exportStandaloneHtml();
+        codeOut.value = html;
+        codeOut.select();
+        navigator.clipboard?.writeText(html);
+        this.notify(I18n.t('copiedMsg'));
+      };
+
+      document.getElementById('btnCopyTxt').onclick = () => {
+        const txt = this.exportPlainText();
+        codeOut.value = txt;
+        codeOut.select();
+        navigator.clipboard?.writeText(txt);
+        this.notify(I18n.t('copiedMsg'));
+      };
+
+      document.getElementById('btnExpJpg').onclick = () => {
+        const c = this.renderFullExportCanvas(2);
+        c.toBlob((blob) => triggerDownload(blob, `SymbolEmojiArt_${Date.now()}.jpg`), 'image/jpeg', 0.94);
+      };
+
+      document.getElementById('btnExpPng').onclick = () => {
+        const c = this.renderFullExportCanvas(2);
+        c.toBlob((blob) => triggerDownload(blob, `SymbolEmojiArt_${Date.now()}.png`), 'image/png');
+      };
+
+      document.getElementById('btnExpPdf').onclick = () => {
+        const c = this.renderFullExportCanvas(2);
+        const pdfBlob = NativePDFBuilder.fromCanvas(c);
+        triggerDownload(pdfBlob, `SymbolEmojiArt_${Date.now()}.pdf`);
+      };
+
+      document.getElementById('btnExpVideo').onclick = () => {
+        this.exportSymbolVideo();
+      };
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => ConverterApp.init());
+  } else {
+    ConverterApp.init();
+  }
+})();
+</script>
+</body>
+</html>
