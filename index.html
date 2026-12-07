@@ -663,6 +663,9 @@
     ]
   };
 
+  /* =========================================================
+   * 2. I18N  (注意：全大寫 N，與呼叫處一致)
+   * ========================================================= */
   const I18N = {
     lang: 'zh-TW',
     data: {
@@ -694,8 +697,7 @@
         videoLoadErr: '無法載入此影片格式',
         imageLoadErr: '無法讀取此圖片格式',
         cameraErr: '無法存取攝影機',
-        videoExpErr: '影片匯出失敗',
-        videoExpTitle: '🎬 動態影片轉符號/Emoji 匯出'
+        videoExpErr: '影片匯出失敗'
       },
       'zh-CN': {
         loadMedia: '载入图片/视频', export: '导出文件',
@@ -725,8 +727,7 @@
         videoLoadErr: '无法载入此视频格式',
         imageLoadErr: '无法读取此图片格式',
         cameraErr: '无法访问摄像头',
-        videoExpErr: '视频导出失败',
-        videoExpTitle: '🎬 动态视频转符号/Emoji 导出'
+        videoExpErr: '视频导出失败'
       },
       'en': {
         loadMedia: 'Load Image/Video', export: 'Export File',
@@ -756,8 +757,7 @@
         videoLoadErr: 'Cannot load this video format',
         imageLoadErr: 'Cannot read this image format',
         cameraErr: 'Cannot access camera',
-        videoExpErr: 'Video export failed',
-        videoExpTitle: '🎬 Video-to-Symbol/Emoji Export'
+        videoExpErr: 'Video export failed'
       }
     },
     t(k) {
@@ -773,10 +773,14 @@
     }
   };
 
-  /* =========================================================
-   * 2. Helpers
-   * ========================================================= */
+  // 兼容别名，防止任何遗留的小写 I18n 引用
+  const I18n = I18N;
+  window.I18n = I18N;
+  window.I18N = I18N;
 
+  /* =========================================================
+   * 3. Helpers
+   * ========================================================= */
   function clamp(v, min, max) { return v < min ? min : v > max ? max : v; }
 
   function escapeHtml(s) {
@@ -793,29 +797,24 @@
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
   }
 
-  /**
-   * Safely seek a video to `time` and resolve when seek is complete.
-   * Because setting `currentTime` to its current value does NOT fire
-   * `seeked` in HTML spec, we add a short timeout fallback.
-   */
   function waitForVideoSeek(video, time, timeoutMs) {
     timeoutMs = timeoutMs || 500;
     return new Promise((resolve) => {
-      // Already there (or near) → give the frame loop a tick to catch up
       if (Math.abs(video.currentTime - time) < 0.05 && video.readyState >= 2) {
-        requestAnimationFrame(() => resolve());
+        requestAnimationFrame(function () { resolve(); });
         return;
       }
       let done = false;
-      const finish = () => {
+      let timer = null;
+      const finish = function () {
         if (done) return;
         done = true;
         video.removeEventListener('seeked', finish);
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
         resolve();
       };
       video.addEventListener('seeked', finish);
-      const timer = setTimeout(finish, timeoutMs);
+      timer = setTimeout(finish, timeoutMs);
       try { video.currentTime = time; }
       catch (e) { finish(); }
     });
@@ -829,13 +828,12 @@
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
 
   /* =========================================================
-   * 3. Native PDF Builder (no external libs)
+   * 4. Native PDF Builder
    * ========================================================= */
-
   const NativePDFBuilder = {
     fromCanvas(canvas) {
       const imgDataUrl = canvas.toDataURL('image/jpeg', 0.92);
@@ -852,8 +850,8 @@
       const parts = [], offsets = [0];
       let byteLen = 0;
 
-      const pushStr = (s) => { const b = enc.encode(s); parts.push(b); byteLen += b.length; };
-      const pushBytes = (b) => { parts.push(b); byteLen += b.length; };
+      const pushStr = function (s) { const b = enc.encode(s); parts.push(b); byteLen += b.length; };
+      const pushBytes = function (b) { parts.push(b); byteLen += b.length; };
 
       pushStr('%PDF-1.4\n');
       offsets.push(byteLen); pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
@@ -884,9 +882,8 @@
   };
 
   /* =========================================================
-   * 4. Viewport (aspect-locked, independent of screen size)
+   * 5. Viewport
    * ========================================================= */
-
   const Viewport = {
     zoom: 1.0,
     tx: 20,
@@ -900,14 +897,14 @@
     pinchDist: 0,
     pinchCenter: { x: 0, y: 0 },
 
-    cellWidth(isEmoji) {
+    cellWidth: function (isEmoji) {
       return this.baseSize * this.zoom * (isEmoji ? 1.0 : 0.62);
     },
-    cellHeight() {
+    cellHeight: function () {
       return this.baseSize * this.zoom;
     },
 
-    resetToCenter(viewW, viewH, cols, rows, isEmoji) {
+    resetToCenter: function (viewW, viewH, cols, rows, isEmoji) {
       const w = viewW || window.innerWidth || 800;
       const h = viewH || window.innerHeight || 600;
       if (!cols || !rows) return;
@@ -925,7 +922,7 @@
       this.updateLabel();
     },
 
-    zoomAt(factor, px, py) {
+    zoomAt: function (factor, px, py) {
       if (!isFinite(factor) || factor <= 0) return;
       const prev = this.zoom;
       const next = clamp(prev * factor, this.minZoom, this.maxZoom);
@@ -937,18 +934,16 @@
       this.updateLabel();
     },
 
-    updateLabel() {
+    updateLabel: function () {
       const el = document.getElementById('zoomText');
       if (el) el.textContent = this.zoom.toFixed(2) + 'x';
     }
   };
 
   /* =========================================================
-   * 5. App
+   * 6. App
    * ========================================================= */
-
   const App = {
-    /* ---- DOM ---- */
     canvas: null,
     ctx: null,
     offCanvas: document.createElement('canvas'),
@@ -957,20 +952,17 @@
     height: 600,
     dpr: 1,
 
-    /* ---- Media ---- */
     mediaType: 'image',
     sourceImg: null,
     videoEl: null,
     camStream: null,
     _lastVideoTime: -1,
 
-    /* ---- Grid ---- */
     cols: 80,
     rows: 50,
     grid: [],
     history: [],
 
-    /* ---- Params ---- */
     engineMode: 'symbol',
     colorMode: 'bw-dark',
     underlayOpacity: 0.22,
@@ -983,24 +975,18 @@
     dither: false,
     invert: false,
 
-    /* ---- Symbol / Emoji sets ---- */
     enabledSymbols: new Set(SYMBOLS_18),
     customSymbolsList: null,
     emojiSetKey: 'full',
     customEmojiList: null,
 
-    /* ---- Brush ---- */
     tool: 'pan',
     brushChar: '@',
 
-    /* ---- Video recording ---- */
     isRecordingVideo: false,
     _reusableExportCanvas: null,
 
-    /* =========================================================
-     * Init
-     * ========================================================= */
-    init() {
+    init: function () {
       this.canvas = document.getElementById('previewCanvas');
       this.ctx = this.canvas.getContext('2d');
       this.offCtx = this.offCanvas.getContext('2d', { willReadFrequently: true });
@@ -1011,13 +997,18 @@
       this.bindCanvasEvents();
       this.bindUIEvents();
 
-      I18n.apply();
+      // 關鍵：使用 I18N（大寫 N）
+      try {
+        I18N.apply();
+      } catch (e) {
+        console.error('i18n apply failed', e);
+      }
 
       window.addEventListener('resize', () => this.resizeCanvasBuffer());
       requestAnimationFrame(() => this.renderLoop());
     },
 
-    resizeCanvasBuffer() {
+    resizeCanvasBuffer: function () {
       const w = window.innerWidth || document.documentElement.clientWidth || 800;
       const h = window.innerHeight || document.documentElement.clientHeight || 600;
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1027,21 +1018,18 @@
       this.canvas.height = Math.round(h * this.dpr);
     },
 
-    notify(msg) {
+    notify: function (msg) {
       const el = document.getElementById('statusBanner');
       if (!el) return;
       el.textContent = msg;
       el.style.display = 'block';
       clearTimeout(this._notifyTimer);
-      this._notifyTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+      this._notifyTimer = setTimeout(function () { el.style.display = 'none'; }, 2400);
     },
 
-    isEmoji() { return this.engineMode === 'emoji'; },
+    isEmoji: function () { return this.engineMode === 'emoji'; },
 
-    /* =========================================================
-     * Media management
-     * ========================================================= */
-    createDefaultSample() {
+    createDefaultSample: function () {
       this.stopMediaStreams();
       this.mediaType = 'image';
       this._lastVideoTime = -1;
@@ -1081,9 +1069,9 @@
       this.sourceImg = c;
     },
 
-    stopMediaStreams() {
+    stopMediaStreams: function () {
       if (this.camStream) {
-        try { this.camStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        try { this.camStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
         this.camStream = null;
       }
       if (this.videoEl) {
@@ -1095,7 +1083,7 @@
       }
     },
 
-    getActiveMedia() {
+    getActiveMedia: function () {
       if (this.mediaType === 'image' && this.sourceImg) return this.sourceImg;
       if ((this.mediaType === 'video' || this.mediaType === 'camera') &&
           this.videoEl && this.videoEl.readyState >= 2) {
@@ -1104,7 +1092,7 @@
       return null;
     },
 
-    loadMediaFile(file) {
+    loadMediaFile: function (file) {
       if (!file) return;
       const isVideo = file.type.indexOf('video/') === 0 || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
 
@@ -1124,11 +1112,11 @@
           document.getElementById('videoBar').classList.add('visible');
           document.getElementById('videoExportBox').style.display = 'flex';
           document.getElementById('btnPlayPause').textContent = '⏸';
-          v.play().catch(() => {});
+          v.play().catch(function () {});
           this.processFrame(true);
         };
         v.onerror = () => {
-          this.notify(I18n.t('videoLoadErr'));
+          this.notify(I18N.t('videoLoadErr'));
           URL.revokeObjectURL(url);
         };
       } else {
@@ -1160,17 +1148,14 @@
           this.processFrame(true);
         };
         img.onerror = () => {
-          this.notify(I18n.t('imageLoadErr'));
+          this.notify(I18N.t('imageLoadErr'));
           URL.revokeObjectURL(url);
         };
         img.src = url;
       }
     },
 
-    /* =========================================================
-     * Conversion: image/video → grid of chars/emoji
-     * ========================================================= */
-    getActiveAlphabet() {
+    getActiveAlphabet: function () {
       if (this.customSymbolsList && this.customSymbolsList.length > 0) {
         return this.customSymbolsList;
       }
@@ -1178,7 +1163,7 @@
       return arr.length > 0 ? arr : ['.'];
     },
 
-    matchEmoji(r, g, b, lum) {
+    matchEmoji: function (r, g, b, lum) {
       if (this.customEmojiList && this.customEmojiList.length > 0) {
         const idx = Math.min(this.customEmojiList.length - 1,
           Math.floor(lum * this.customEmojiList.length));
@@ -1196,7 +1181,7 @@
       return bestChar;
     },
 
-    processFrame(resetView) {
+    processFrame: function (resetView) {
       const src = this.getActiveMedia();
       if (!src) return;
 
@@ -1218,7 +1203,6 @@
       const data = imgData.data;
       const total = this.cols * this.rows;
 
-      // 1) Luminance with contrast/gamma/brightness/invert
       const lumBuf = new Float32Array(total);
       for (let i = 0; i < total; i++) {
         const r = data[i * 4];
@@ -1232,7 +1216,6 @@
         lumBuf[i] = clamp(l, 0, 1);
       }
 
-      // 2) Optional error-diffusion dithering
       if (this.dither) {
         for (let y = 0; y < this.rows; y++) {
           for (let x = 0; x < this.cols; x++) {
@@ -1254,7 +1237,6 @@
       const alphabet = this.getActiveAlphabet();
       const counts = {};
 
-      // 3) Build cell grid
       const nextGrid = new Array(this.rows);
       for (let y = 0; y < this.rows; y++) {
         const rowArr = new Array(this.cols);
@@ -1320,30 +1302,27 @@
       }
     },
 
-    updateStatsUI(counts, total) {
+    updateStatsUI: function (counts, total) {
       const box = document.getElementById('statBox');
       if (!box) return;
       const items = Object.entries(counts)
-        .filter(([, v]) => v > 0)
-        .sort((a, b) => b[1] - a[1])
+        .filter(function (e) { return e[1] > 0; })
+        .sort(function (a, b) { return b[1] - a[1]; })
         .slice(0, 9);
-      box.innerHTML = items.map(([ch, cnt]) => {
+      box.innerHTML = items.map(function (entry) {
+        const ch = entry[0], cnt = entry[1];
         const pct = ((cnt / total) * 100).toFixed(1);
         return '<b style="color:#fff">' + escapeHtml(ch) + '</b>: ' + cnt + ' (' + pct + '%)';
       }).join('  |  ');
     },
 
-    /* =========================================================
-     * Render loop
-     * ========================================================= */
-    renderLoop() {
+    renderLoop: function () {
       if (this.mediaType === 'video' && this.videoEl && this.videoEl.readyState >= 2) {
         if (!this.videoEl.paused && !this.videoEl.ended) {
           this.processFrame(false);
           this.updateVideoProgressUI();
           this._lastVideoTime = this.videoEl.currentTime;
         } else if (this.videoEl.currentTime !== this._lastVideoTime) {
-          // Paused but user dragged the seek bar → refresh frame
           this._lastVideoTime = this.videoEl.currentTime;
           this.processFrame(false);
           this.updateVideoProgressUI();
@@ -1356,7 +1335,7 @@
       requestAnimationFrame(() => this.renderLoop());
     },
 
-    drawMainCanvas() {
+    drawMainCanvas: function () {
       const ctx = this.ctx;
       if (!ctx || !this.width || !this.height) return;
       ctx.save();
@@ -1375,7 +1354,6 @@
       const totalW = this.cols * cellW;
       const totalH = this.rows * cellH;
 
-      // Underlay
       const mediaSrc = this.getActiveMedia();
       if (mediaSrc && this.underlayOpacity > 0) {
         ctx.save();
@@ -1424,10 +1402,7 @@
       ctx.restore();
     },
 
-    /* =========================================================
-     * Export canvas (optionally reuse a target canvas)
-     * ========================================================= */
-    renderExportCanvas(scaleMultiplier, targetCanvas) {
+    renderExportCanvas: function (scaleMultiplier, targetCanvas) {
       scaleMultiplier = scaleMultiplier || 1;
       const isEmoji = this.isEmoji();
       const fontSize = 12 * scaleMultiplier;
@@ -1488,14 +1463,13 @@
       return expCanvas;
     },
 
-    exportPlainText() {
-      return this.grid.map(row => row.map(c => c.char).join('')).join('\n');
+    exportPlainText: function () {
+      return this.grid.map(function (row) {
+        return row.map(function (c) { return c.char; }).join('');
+      }).join('\n');
     },
 
-    /* =========================================================
-     * Standalone HTML export (with pinch-zoom viewport)
-     * ========================================================= */
-    exportStandaloneHtml() {
+    exportStandaloneHtml: function () {
       const isEmoji = this.isEmoji();
       const isLight = this.colorMode === 'bw-light';
       const bgHex = isLight ? '#FFFFFF' : '#0A0B0D';
@@ -1506,19 +1480,20 @@
 
       let bodyArtHtml;
       if (!isEmoji && this.colorMode === 'color') {
-        bodyArtHtml = this.grid.map(row =>
-          row.map(c => c.char === ' '
-            ? ' '
-            : '<span style="color:rgb(' + c.r + ',' + c.g + ',' + c.b + ')">' + escapeHtml(c.char) + '</span>'
-          ).join('')
-        ).join('\n');
+        bodyArtHtml = this.grid.map(function (row) {
+          return row.map(function (c) {
+            return c.char === ' '
+              ? ' '
+              : '<span style="color:rgb(' + c.r + ',' + c.g + ',' + c.b + ')">' + escapeHtml(c.char) + '</span>';
+          }).join('');
+        }).join('\n');
       } else {
         bodyArtHtml = escapeHtml(this.exportPlainText());
       }
 
       const closeScript = '<' + '/script>';
 
-      const lines = [
+      return [
         '<!DOCTYPE html>',
         '<html lang="zh-TW">',
         '<head>',
@@ -1550,15 +1525,12 @@
         closeScript,
         '</body>',
         '</html>'
-      ];
-      return lines.join('\n');
+      ].join('\n');
     },
 
-    /* =========================================================
-     * Video recording export
-     * ========================================================= */
-    async exportSymbolVideo() {
-      if (this.mediaType !== 'video' || !this.videoEl || this.isRecordingVideo) return;
+    exportSymbolVideo: function () {
+      const self = this;
+      if (this.mediaType !== 'video' || !this.videoEl || this.isRecordingVideo) return Promise.resolve();
 
       this.isRecordingVideo = true;
       const videoEl = this.videoEl;
@@ -1571,119 +1543,114 @@
 
       let recorder = null;
 
-      try {
-        // Reuse a single export canvas across frames
-        if (!this._reusableExportCanvas) {
-          this._reusableExportCanvas = document.createElement('canvas');
-        }
-        const exportCanvas = this._reusableExportCanvas;
-        this.renderExportCanvas(1, exportCanvas);
+      return (async function () {
+        try {
+          if (!self._reusableExportCanvas) {
+            self._reusableExportCanvas = document.createElement('canvas');
+          }
+          const exportCanvas = self._reusableExportCanvas;
+          self.renderExportCanvas(1, exportCanvas);
 
-        // Recording canvas must have even dimensions for some codecs
-        const recCanvas = document.createElement('canvas');
-        recCanvas.width = exportCanvas.width % 2 === 0 ? exportCanvas.width : exportCanvas.width + 1;
-        recCanvas.height = exportCanvas.height % 2 === 0 ? exportCanvas.height : exportCanvas.height + 1;
-        const rctx = recCanvas.getContext('2d');
+          const recCanvas = document.createElement('canvas');
+          recCanvas.width = exportCanvas.width % 2 === 0 ? exportCanvas.width : exportCanvas.width + 1;
+          recCanvas.height = exportCanvas.height % 2 === 0 ? exportCanvas.height : exportCanvas.height + 1;
+          const rctx = recCanvas.getContext('2d');
 
-        const mimeCandidates = [
-          'video/mp4;codecs=avc1',
-          'video/mp4',
-          'video/webm;codecs=vp9',
-          'video/webm'
-        ];
-        let mimeType = 'video/webm';
-        if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported) {
-          for (let i = 0; i < mimeCandidates.length; i++) {
-            if (MediaRecorder.isTypeSupported(mimeCandidates[i])) {
-              mimeType = mimeCandidates[i];
-              break;
+          const mimeCandidates = [
+            'video/mp4;codecs=avc1',
+            'video/mp4',
+            'video/webm;codecs=vp9',
+            'video/webm'
+          ];
+          let mimeType = 'video/webm';
+          if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported) {
+            for (let i = 0; i < mimeCandidates.length; i++) {
+              if (MediaRecorder.isTypeSupported(mimeCandidates[i])) {
+                mimeType = mimeCandidates[i];
+                break;
+              }
             }
           }
-        }
-        const ext = mimeType.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+          const ext = mimeType.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
 
-        const stream = recCanvas.captureStream(24);
-        recorder = new MediaRecorder(stream, { mimeType: mimeType, videoBitsPerSecond: 4000000 });
-        const chunks = [];
-        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+          const stream = recCanvas.captureStream(24);
+          recorder = new MediaRecorder(stream, { mimeType: mimeType, videoBitsPerSecond: 4000000 });
+          const chunks = [];
+          recorder.ondataavailable = function (e) { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
-        videoEl.loop = false;
-        try { videoEl.pause(); } catch (e) {}
+          videoEl.loop = false;
+          try { videoEl.pause(); } catch (e) {}
 
-        await waitForVideoSeek(videoEl, 0, 500);
+          await waitForVideoSeek(videoEl, 0, 500);
 
-        recorder.start();
-        try { await videoEl.play(); } catch (e) {}
+          recorder.start();
+          try { await videoEl.play(); } catch (e) {}
 
-        await new Promise((resolve) => {
-          const drawRecFrame = () => {
-            if (!this.isRecordingVideo) { resolve(); return; }
-            try {
-              this.processFrame(false);
-              this.renderExportCanvas(1, exportCanvas);
-              rctx.clearRect(0, 0, recCanvas.width, recCanvas.height);
-              rctx.drawImage(exportCanvas, 0, 0);
+          await new Promise(function (resolve) {
+            const drawRecFrame = function () {
+              if (!self.isRecordingVideo) { resolve(); return; }
+              try {
+                self.processFrame(false);
+                self.renderExportCanvas(1, exportCanvas);
+                rctx.clearRect(0, 0, recCanvas.width, recCanvas.height);
+                rctx.drawImage(exportCanvas, 0, 0);
 
-              const dur = Number.isFinite(videoEl.duration) ? videoEl.duration : 0;
-              const pct = dur > 0
-                ? Math.min(100, Math.round((videoEl.currentTime / dur) * 100))
-                : 0;
-              statusEl.textContent = pct + '%';
-            } catch (err) {
-              console.error('Frame draw failed:', err);
-            }
+                const dur = Number.isFinite(videoEl.duration) ? videoEl.duration : 0;
+                const pct = dur > 0 ? Math.min(100, Math.round((videoEl.currentTime / dur) * 100)) : 0;
+                statusEl.textContent = pct + '%';
+              } catch (err) {
+                console.error('Frame draw failed:', err);
+              }
 
-            if (videoEl.ended || (Number.isFinite(videoEl.duration) && videoEl.currentTime >= videoEl.duration)) {
+              if (videoEl.ended || (Number.isFinite(videoEl.duration) && videoEl.currentTime >= videoEl.duration)) {
+                resolve();
+              } else {
+                requestAnimationFrame(drawRecFrame);
+              }
+            };
+            requestAnimationFrame(drawRecFrame);
+          });
+
+          await new Promise(function (resolve) {
+            recorder.onstop = function () {
+              try {
+                const blob = new Blob(chunks, { type: mimeType });
+                triggerDownload(blob, 'SymbolEmojiVideo_' + Date.now() + '.' + ext);
+                statusEl.textContent = 'Done (.' + ext + ')';
+              } catch (err) {
+                console.error('Export failed:', err);
+                statusEl.textContent = 'Error';
+              }
               resolve();
-            } else {
-              requestAnimationFrame(drawRecFrame);
-            }
-          };
-          requestAnimationFrame(drawRecFrame);
-        });
-
-        await new Promise((resolve) => {
-          recorder.onstop = () => {
+            };
             try {
-              const blob = new Blob(chunks, { type: mimeType });
-              triggerDownload(blob, 'SymbolEmojiVideo_' + Date.now() + '.' + ext);
-              statusEl.textContent = 'Done (.' + ext + ')';
-            } catch (err) {
-              console.error('Export failed:', err);
-              statusEl.textContent = 'Error';
+              if (recorder.state !== 'inactive') recorder.stop();
+              else resolve();
+            } catch (e) { resolve(); }
+          });
+        } catch (err) {
+          console.error('Video export error:', err);
+          self.notify(I18N.t('videoExpErr'));
+          statusEl.textContent = 'Error';
+        } finally {
+          self.isRecordingVideo = false;
+          if (videoEl) {
+            videoEl.loop = wasLooping;
+            if (!wasPaused) {
+              try { videoEl.play(); } catch (e) {}
             }
-            resolve();
-          };
-          try {
-            if (recorder.state !== 'inactive') recorder.stop();
-            else resolve();
-          } catch (e) { resolve(); }
-        });
-      } catch (err) {
-        console.error('Video export error:', err);
-        this.notify(I18n.t('videoExpErr'));
-        statusEl.textContent = 'Error';
-      } finally {
-        this.isRecordingVideo = false;
-        if (videoEl) {
-          videoEl.loop = wasLooping;
-          if (!wasPaused) {
-            try { videoEl.play(); } catch (e) {}
+          }
+          btn.disabled = false;
+          if (statusEl.textContent === 'Error') {
+            setTimeout(function () {
+              if (!self.isRecordingVideo) statusEl.textContent = 'Ready';
+            }, 1500);
           }
         }
-        btn.disabled = false;
-        if (statusEl.textContent === 'Error') {
-          setTimeout(() => {
-            if (!this.isRecordingVideo) statusEl.textContent = 'Ready';
-          }, 1500);
-        }
-      }
+      })();
     },
 
-    /* =========================================================
-     * Brush painting
-     * ========================================================= */
-    paintBrushAt(sx, sy, saveUndo) {
+    paintBrushAt: function (sx, sy, saveUndo) {
       const cellW = Viewport.cellWidth(this.isEmoji());
       const cellH = Viewport.cellHeight();
       const gx = Math.floor((sx - Viewport.tx) / cellW);
@@ -1691,14 +1658,14 @@
 
       if (gy >= 0 && gy < this.rows && gx >= 0 && gx < this.cols) {
         if (saveUndo) {
-          this.history.push(this.grid.map(r => r.map(c => c.char)));
+          this.history.push(this.grid.map(function (r) { return r.map(function (c) { return c.char; }); }));
           if (this.history.length > 20) this.history.shift();
         }
         this.grid[gy][gx].char = this.brushChar;
       }
     },
 
-    undoBrush() {
+    undoBrush: function () {
       if (this.history.length === 0) return;
       const snap = this.history.pop();
       for (let y = 0; y < Math.min(this.rows, snap.length); y++) {
@@ -1708,49 +1675,47 @@
       }
     },
 
-    /* =========================================================
-     * Canvas events
-     * ========================================================= */
-    bindCanvasEvents() {
+    bindCanvasEvents: function () {
+      const self = this;
       const c = this.canvas;
 
-      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
-      document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
 
-      c.addEventListener('wheel', (e) => {
+      c.addEventListener('wheel', function (e) {
         e.preventDefault();
         Viewport.zoomAt(e.deltaY < 0 ? 1.15 : 0.87, e.clientX, e.clientY);
       }, { passive: false });
 
-      c.addEventListener('mousedown', (e) => {
+      c.addEventListener('mousedown', function (e) {
         Viewport.dragging = true;
-        if (this.tool === 'pan' || e.button === 1) {
+        if (self.tool === 'pan' || e.button === 1) {
           Viewport.lx = e.clientX;
           Viewport.ly = e.clientY;
           c.classList.add('grabbing');
         } else {
-          this.paintBrushAt(e.clientX, e.clientY, true);
+          self.paintBrushAt(e.clientX, e.clientY, true);
         }
       });
 
-      window.addEventListener('mousemove', (e) => {
+      window.addEventListener('mousemove', function (e) {
         if (!Viewport.dragging) return;
-        if (this.tool === 'pan') {
+        if (self.tool === 'pan') {
           Viewport.tx += e.clientX - Viewport.lx;
           Viewport.ty += e.clientY - Viewport.ly;
           Viewport.lx = e.clientX;
           Viewport.ly = e.clientY;
         } else {
-          this.paintBrushAt(e.clientX, e.clientY, false);
+          self.paintBrushAt(e.clientX, e.clientY, false);
         }
       });
 
-      window.addEventListener('mouseup', () => {
+      window.addEventListener('mouseup', function () {
         Viewport.dragging = false;
         c.classList.remove('grabbing');
       });
 
-      c.addEventListener('touchstart', (e) => {
+      c.addEventListener('touchstart', function (e) {
         e.preventDefault();
         if (e.touches.length === 1) {
           const t = e.touches[0];
@@ -1758,7 +1723,7 @@
           Viewport.pinchDist = 0;
           Viewport.lx = t.clientX;
           Viewport.ly = t.clientY;
-          if (this.tool === 'brush') this.paintBrushAt(t.clientX, t.clientY, true);
+          if (self.tool === 'brush') self.paintBrushAt(t.clientX, t.clientY, true);
         } else if (e.touches.length >= 2) {
           Viewport.dragging = false;
           const t1 = e.touches[0], t2 = e.touches[1];
@@ -1770,17 +1735,17 @@
         }
       }, { passive: false });
 
-      c.addEventListener('touchmove', (e) => {
+      c.addEventListener('touchmove', function (e) {
         e.preventDefault();
         if (e.touches.length === 1 && Viewport.dragging) {
           const t = e.touches[0];
-          if (this.tool === 'pan') {
+          if (self.tool === 'pan') {
             Viewport.tx += t.clientX - Viewport.lx;
             Viewport.ty += t.clientY - Viewport.ly;
             Viewport.lx = t.clientX;
             Viewport.ly = t.clientY;
           } else {
-            this.paintBrushAt(t.clientX, t.clientY, false);
+            self.paintBrushAt(t.clientX, t.clientY, false);
           }
         } else if (e.touches.length >= 2) {
           const t1 = e.touches[0], t2 = e.touches[1];
@@ -1796,7 +1761,7 @@
         }
       }, { passive: false });
 
-      c.addEventListener('touchend', (e) => {
+      c.addEventListener('touchend', function (e) {
         if (e.touches.length === 1) {
           Viewport.dragging = true;
           Viewport.pinchDist = 0;
@@ -1808,76 +1773,74 @@
         }
       });
 
-      window.addEventListener('dragover', (e) => e.preventDefault());
-      window.addEventListener('drop', (e) => {
+      window.addEventListener('dragover', function (e) { e.preventDefault(); });
+      window.addEventListener('drop', function (e) {
         e.preventDefault();
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-          this.loadMediaFile(e.dataTransfer.files[0]);
+          self.loadMediaFile(e.dataTransfer.files[0]);
         }
       });
-      window.addEventListener('paste', (e) => {
+      window.addEventListener('paste', function (e) {
         const items = (e.clipboardData && e.clipboardData.items) || [];
         for (let i = 0; i < items.length; i++) {
           if (items[i].type.indexOf('image/') === 0) {
-            this.loadMediaFile(items[i].getAsFile());
+            self.loadMediaFile(items[i].getAsFile());
             break;
           }
         }
       });
 
-      window.addEventListener('keydown', (e) => {
+      window.addEventListener('keydown', function (e) {
         const t = e.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
 
         if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
           e.preventDefault();
-          this.undoBrush();
+          self.undoBrush();
         } else if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) {
           document.body.classList.toggle('ui-hidden');
         }
       });
     },
 
-    /* =========================================================
-     * Symbol / brush grid
-     * ========================================================= */
-    buildSymbolGrids() {
+    buildSymbolGrids: function () {
+      const self = this;
       const sGrid = document.getElementById('symbolGrid');
       const bGrid = document.getElementById('brushGrid');
       sGrid.innerHTML = '';
       bGrid.innerHTML = '';
 
-      SYMBOLS_18.forEach(ch => {
+      SYMBOLS_18.forEach(function (ch) {
         const el = document.createElement('div');
-        const isOn = !this.customSymbolsList && this.enabledSymbols.has(ch);
+        const isOn = !self.customSymbolsList && self.enabledSymbols.has(ch);
         el.className = 'g-chip ' + (isOn ? 'on' : 'off');
         el.textContent = ch;
-        el.onclick = () => {
-          this.customSymbolsList = null;
+        el.onclick = function () {
+          self.customSymbolsList = null;
           document.getElementById('customSymInput').value = '';
-          if (this.enabledSymbols.has(ch)) {
-            if (this.enabledSymbols.size > 1) this.enabledSymbols.delete(ch);
+          if (self.enabledSymbols.has(ch)) {
+            if (self.enabledSymbols.size > 1) self.enabledSymbols.delete(ch);
           } else {
-            this.enabledSymbols.add(ch);
+            self.enabledSymbols.add(ch);
           }
-          this.buildSymbolGrids();
-          this.processFrame(false);
+          self.buildSymbolGrids();
+          self.processFrame(false);
         };
         sGrid.appendChild(el);
       });
 
       const brushItems = this.isEmoji()
-        ? (this.customEmojiList || EMOJI_SETS[this.emojiSetKey].map(e => e.char)).slice(0, 18)
+        ? (this.customEmojiList || EMOJI_SETS[this.emojiSetKey].map(function (e) { return e.char; })).slice(0, 18)
         : this.getActiveAlphabet().slice(0, 18);
 
-      brushItems.forEach(ch => {
+      brushItems.forEach(function (ch) {
         const bel = document.createElement('div');
-        bel.className = 'g-chip ' + (this.brushChar === ch ? 'on' : '');
+        bel.className = 'g-chip ' + (self.brushChar === ch ? 'on' : '');
         bel.textContent = ch;
-        bel.onclick = () => {
-          this.brushChar = ch;
+        bel.onclick = function () {
+          self.brushChar = ch;
           document.getElementById('curBrushChar').textContent = ch;
-          this.buildSymbolGrids();
+          self.buildSymbolGrids();
         };
         bGrid.appendChild(bel);
       });
@@ -1887,12 +1850,9 @@
         : this.enabledSymbols.size + '/18';
     },
 
-    /* =========================================================
-     * Mode switch (symbol ↔ emoji)
-     * ========================================================= */
-    switchEngineMode(mode) {
+    switchEngineMode: function (mode) {
       this.engineMode = mode;
-      document.querySelectorAll('.engine-mode-btn').forEach(b => {
+      document.querySelectorAll('.engine-mode-btn').forEach(function (b) {
         b.classList.toggle('active', b.getAttribute('data-emode') === mode);
       });
 
@@ -1917,302 +1877,286 @@
       this.processFrame(true);
     },
 
-    /* =========================================================
-     * UI events
-     * ========================================================= */
-    bindUIEvents() {
+    bindUIEvents: function () {
+      const self = this;
       this.buildSymbolGrids();
 
-      // Tabs
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.onclick = () => {
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
           btn.classList.add('active');
           const tab = btn.getAttribute('data-tab');
-          ['params', 'symbols', 'tools'].forEach(id => {
+          ['params', 'symbols', 'tools'].forEach(function (id) {
             document.getElementById('tab-' + id).style.display = id === tab ? 'flex' : 'none';
           });
         };
       });
 
-      // Engine mode
-      document.querySelectorAll('.engine-mode-btn').forEach(btn => {
-        btn.onclick = () => this.switchEngineMode(btn.getAttribute('data-emode'));
+      document.querySelectorAll('.engine-mode-btn').forEach(function (btn) {
+        btn.onclick = function () { self.switchEngineMode(btn.getAttribute('data-emode')); };
       });
 
-      // Media input
       const input = document.getElementById('mediaInput');
-      document.getElementById('btnLoadMedia').onclick = () => {
+      document.getElementById('btnLoadMedia').onclick = function () {
         input.value = '';
         input.click();
       };
-      input.onchange = (e) => {
-        if (e.target.files && e.target.files[0]) this.loadMediaFile(e.target.files[0]);
+      input.onchange = function (e) {
+        if (e.target.files && e.target.files[0]) self.loadMediaFile(e.target.files[0]);
       };
 
-      // Reset / HUD
-      document.getElementById('btnResetView').onclick = () => {
-        Viewport.resetToCenter(this.width, this.height, this.cols, this.rows, this.isEmoji());
+      document.getElementById('btnResetView').onclick = function () {
+        Viewport.resetToCenter(self.width, self.height, self.cols, self.rows, self.isEmoji());
       };
-      document.getElementById('btnToggleHud').onclick = () => {
+      document.getElementById('btnToggleHud').onclick = function () {
         document.body.classList.toggle('ui-hidden');
       };
 
-      // Video transport
-      document.getElementById('btnPlayPause').onclick = (e) => {
-        if (!this.videoEl) return;
-        if (this.videoEl.paused) {
-          this.videoEl.play().catch(() => {});
+      document.getElementById('btnPlayPause').onclick = function (e) {
+        if (!self.videoEl) return;
+        if (self.videoEl.paused) {
+          self.videoEl.play().catch(function () {});
           e.currentTarget.textContent = '⏸';
         } else {
-          this.videoEl.pause();
+          self.videoEl.pause();
           e.currentTarget.textContent = '▶️';
         }
       };
-      document.getElementById('videoSeek').oninput = (e) => {
-        if (!this.videoEl || !isFinite(this.videoEl.duration)) return;
-        const t = (parseFloat(e.target.value) / 100) * this.videoEl.duration;
-        try { this.videoEl.currentTime = t; } catch (err) {}
-        // renderLoop will pick up the change and re-process the frame
+      document.getElementById('videoSeek').oninput = function (e) {
+        if (!self.videoEl || !isFinite(self.videoEl.duration)) return;
+        const t = (parseFloat(e.target.value) / 100) * self.videoEl.duration;
+        try { self.videoEl.currentTime = t; } catch (err) {}
       };
 
-      // Color mode
-      document.querySelectorAll('.color-mode-btn').forEach(btn => {
-        btn.onclick = () => {
-          document.querySelectorAll('.color-mode-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.color-mode-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          document.querySelectorAll('.color-mode-btn').forEach(function (b) { b.classList.remove('active'); });
           btn.classList.add('active');
-          this.colorMode = btn.getAttribute('data-cmode');
+          self.colorMode = btn.getAttribute('data-cmode');
         };
       });
 
-      // Underlay slider (does not trigger re-conversion — just changes draw alpha)
       const rngUnderlay = document.getElementById('rngUnderlay');
-      rngUnderlay.oninput = () => {
+      rngUnderlay.oninput = function () {
         const pct = parseInt(rngUnderlay.value, 10);
-        this.underlayOpacity = pct / 100;
+        self.underlayOpacity = pct / 100;
         document.getElementById('valUnderlay').textContent = pct + '%';
       };
 
-      // Generic slider hook
-      const hookSlider = (id, labelId, prop, fmt) => {
+      const hookSlider = function (id, labelId, prop, fmt) {
         const el = document.getElementById(id);
-        el.oninput = () => {
+        el.oninput = function () {
           const v = parseFloat(el.value);
-          this[prop] = v;
+          self[prop] = v;
           document.getElementById(labelId).textContent = fmt(v);
-          this.processFrame(false);
+          self.processFrame(false);
         };
       };
-      hookSlider('rngDensity', 'valDensity', 'density', v => Math.round(v));
-      hookSlider('rngContrast', 'valContrast', 'contrast', v => v.toFixed(2));
-      hookSlider('rngBrightness', 'valBrightness', 'brightness', v => Math.round(v));
-      hookSlider('rngGamma', 'valGamma', 'gamma', v => v.toFixed(2));
-      hookSlider('rngEdge', 'valEdge', 'edgeMix', v => v.toFixed(2));
-      hookSlider('rngBlank', 'valBlank', 'blankCutoff', v => v.toFixed(2));
+      hookSlider('rngDensity', 'valDensity', 'density', function (v) { return Math.round(v); });
+      hookSlider('rngContrast', 'valContrast', 'contrast', function (v) { return v.toFixed(2); });
+      hookSlider('rngBrightness', 'valBrightness', 'brightness', function (v) { return Math.round(v); });
+      hookSlider('rngGamma', 'valGamma', 'gamma', function (v) { return v.toFixed(2); });
+      hookSlider('rngEdge', 'valEdge', 'edgeMix', function (v) { return v.toFixed(2); });
+      hookSlider('rngBlank', 'valBlank', 'blankCutoff', function (v) { return v.toFixed(2); });
 
-      document.getElementById('btnDither').onclick = (e) => {
-        this.dither = !this.dither;
-        e.currentTarget.classList.toggle('active', this.dither);
-        this.processFrame(false);
+      document.getElementById('btnDither').onclick = function (e) {
+        self.dither = !self.dither;
+        e.currentTarget.classList.toggle('active', self.dither);
+        self.processFrame(false);
       };
-      document.getElementById('btnInvert').onclick = (e) => {
-        this.invert = !this.invert;
-        e.currentTarget.classList.toggle('active', this.invert);
-        this.processFrame(false);
+      document.getElementById('btnInvert').onclick = function (e) {
+        self.invert = !self.invert;
+        e.currentTarget.classList.toggle('active', self.invert);
+        self.processFrame(false);
       };
 
-      // Custom symbols
-      document.getElementById('btnApplyCustom').onclick = () => {
+      document.getElementById('btnApplyCustom').onclick = function () {
         const raw = document.getElementById('customSymInput').value;
-        const chars = Array.from(raw).filter(c => c !== '\n' && c !== '\r');
+        const chars = Array.from(raw).filter(function (c) { return c !== '\n' && c !== '\r'; });
         if (chars.length === 0) {
-          this.customSymbolsList = null;
+          self.customSymbolsList = null;
         } else {
-          this.customSymbolsList = chars;
-          this.brushChar = chars[chars.length - 1];
-          document.getElementById('curBrushChar').textContent = this.brushChar;
+          self.customSymbolsList = chars;
+          self.brushChar = chars[chars.length - 1];
+          document.getElementById('curBrushChar').textContent = self.brushChar;
         }
-        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
-        this.buildSymbolGrids();
-        this.processFrame(false);
+        if (self.engineMode !== 'symbol') self.switchEngineMode('symbol');
+        self.buildSymbolGrids();
+        self.processFrame(false);
       };
-      document.getElementById('btnPresetPlusMinus').onclick = () => {
+      document.getElementById('btnPresetPlusMinus').onclick = function () {
         document.getElementById('customSymInput').value = '-+';
-        this.customSymbolsList = ['-', '+'];
-        this.brushChar = '+';
+        self.customSymbolsList = ['-', '+'];
+        self.brushChar = '+';
         document.getElementById('curBrushChar').textContent = '+';
-        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
-        this.buildSymbolGrids();
-        this.processFrame(false);
+        if (self.engineMode !== 'symbol') self.switchEngineMode('symbol');
+        self.buildSymbolGrids();
+        self.processFrame(false);
       };
-      document.getElementById('btnSymAll').onclick = () => {
-        this.customSymbolsList = null;
+      document.getElementById('btnSymAll').onclick = function () {
+        self.customSymbolsList = null;
         document.getElementById('customSymInput').value = '';
-        this.enabledSymbols = new Set(SYMBOLS_18);
-        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
-        this.buildSymbolGrids();
-        this.processFrame(false);
+        self.enabledSymbols = new Set(SYMBOLS_18);
+        if (self.engineMode !== 'symbol') self.switchEngineMode('symbol');
+        self.buildSymbolGrids();
+        self.processFrame(false);
       };
-      document.getElementById('btnSymLines').onclick = () => {
-        this.customSymbolsList = null;
+      document.getElementById('btnSymLines').onclick = function () {
+        self.customSymbolsList = null;
         document.getElementById('customSymInput').value = '';
-        this.enabledSymbols = new Set(['.', '-', '_', '|', '/', '\\', '<', '>']);
-        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
-        this.buildSymbolGrids();
-        this.processFrame(false);
+        self.enabledSymbols = new Set(['.', '-', '_', '|', '/', '\\', '<', '>']);
+        if (self.engineMode !== 'symbol') self.switchEngineMode('symbol');
+        self.buildSymbolGrids();
+        self.processFrame(false);
       };
-      document.getElementById('btnSymDense').onclick = () => {
-        this.customSymbolsList = null;
+      document.getElementById('btnSymDense').onclick = function () {
+        self.customSymbolsList = null;
         document.getElementById('customSymInput').value = '';
-        this.enabledSymbols = new Set([':', '+', '=', '*', '&', '$', '#', '@']);
-        if (this.engineMode !== 'symbol') this.switchEngineMode('symbol');
-        this.buildSymbolGrids();
-        this.processFrame(false);
+        self.enabledSymbols = new Set([':', '+', '=', '*', '&', '$', '#', '@']);
+        if (self.engineMode !== 'symbol') self.switchEngineMode('symbol');
+        self.buildSymbolGrids();
+        self.processFrame(false);
       };
 
-      // Emoji sets
-      document.querySelectorAll('.emoji-set-btn').forEach(btn => {
-        btn.onclick = () => {
-          document.querySelectorAll('.emoji-set-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.emoji-set-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          document.querySelectorAll('.emoji-set-btn').forEach(function (b) { b.classList.remove('active'); });
           btn.classList.add('active');
-          this.emojiSetKey = btn.getAttribute('data-eset');
-          this.customEmojiList = null;
+          self.emojiSetKey = btn.getAttribute('data-eset');
+          self.customEmojiList = null;
           document.getElementById('emojiModeBadge').textContent = 'RGB 色彩匹配';
-          if (this.engineMode !== 'emoji') this.switchEngineMode('emoji');
-          else { this.buildSymbolGrids(); this.processFrame(false); }
+          if (self.engineMode !== 'emoji') self.switchEngineMode('emoji');
+          else { self.buildSymbolGrids(); self.processFrame(false); }
         };
       });
 
-      document.getElementById('btnApplyCustomEmoji').onclick = () => {
+      document.getElementById('btnApplyCustomEmoji').onclick = function () {
         const raw = document.getElementById('customEmojiInput').value.trim();
         let list;
         if (typeof Intl !== 'undefined' && Intl.Segmenter) {
           const seg = new Intl.Segmenter('en', { granularity: 'grapheme' });
-          list = Array.from(seg.segment(raw), s => s.segment).filter(s => s.trim() !== '');
+          list = Array.from(seg.segment(raw), function (s) { return s.segment; })
+            .filter(function (s) { return s.trim() !== ''; });
         } else {
-          list = Array.from(raw).filter(s => s.trim() !== '');
+          list = Array.from(raw).filter(function (s) { return s.trim() !== ''; });
         }
         if (list.length > 0) {
-          this.customEmojiList = list;
+          self.customEmojiList = list;
           document.getElementById('emojiModeBadge').textContent = '自訂 (' + list.length + ')';
-          this.brushChar = list[list.length - 1];
-          document.getElementById('curBrushChar').textContent = this.brushChar;
-          if (this.engineMode !== 'emoji') this.switchEngineMode('emoji');
-          else { this.buildSymbolGrids(); this.processFrame(false); }
+          self.brushChar = list[list.length - 1];
+          document.getElementById('curBrushChar').textContent = self.brushChar;
+          if (self.engineMode !== 'emoji') self.switchEngineMode('emoji');
+          else { self.buildSymbolGrids(); self.processFrame(false); }
         }
       };
 
-      // Tool mode
-      document.querySelectorAll('.tool-mode-btn').forEach(btn => {
-        btn.onclick = () => {
-          document.querySelectorAll('.tool-mode-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tool-mode-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          document.querySelectorAll('.tool-mode-btn').forEach(function (b) { b.classList.remove('active'); });
           btn.classList.add('active');
-          this.tool = btn.getAttribute('data-tool');
-          this.canvas.classList.remove('tool-pan', 'tool-brush');
-          this.canvas.classList.add('tool-' + this.tool);
+          self.tool = btn.getAttribute('data-tool');
+          self.canvas.classList.remove('tool-pan', 'tool-brush');
+          self.canvas.classList.add('tool-' + self.tool);
           document.getElementById('brushPickerWrap').style.display =
-            this.tool === 'brush' ? 'block' : 'none';
+            self.tool === 'brush' ? 'block' : 'none';
         };
       });
-      document.getElementById('btnUndo').onclick = () => this.undoBrush();
+      document.getElementById('btnUndo').onclick = function () { self.undoBrush(); };
 
-      // Camera
-      document.getElementById('btnCamera').onclick = async () => {
-        if (this.mediaType === 'camera') {
-          this.createDefaultSample();
-          this.processFrame(true);
+      document.getElementById('btnCamera').onclick = async function () {
+        if (self.mediaType === 'camera') {
+          self.createDefaultSample();
+          self.processFrame(true);
           return;
         }
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: 'environment' }
           });
-          this.stopMediaStreams();
-          this.mediaType = 'camera';
-          this._lastVideoTime = -1;
-          this.camStream = stream;
+          self.stopMediaStreams();
+          self.mediaType = 'camera';
+          self._lastVideoTime = -1;
+          self.camStream = stream;
           const v = document.createElement('video');
           v.srcObject = stream;
           v.muted = true;
           v.playsInline = true;
           await v.play();
-          this.videoEl = v;
+          self.videoEl = v;
           document.getElementById('videoBar').classList.remove('visible');
           document.getElementById('videoExportBox').style.display = 'none';
-          this.processFrame(true);
+          self.processFrame(true);
         } catch (err) {
-          this.notify(I18n.t('cameraErr'));
+          self.notify(I18N.t('cameraErr'));
         }
       };
 
-      // Reset sample
-      document.getElementById('btnSampleImg').onclick = () => {
-        this.createDefaultSample();
-        this.processFrame(true);
+      document.getElementById('btnSampleImg').onclick = function () {
+        self.createDefaultSample();
+        self.processFrame(true);
       };
 
-      // Language
-      document.querySelectorAll('.lang-btn').forEach(btn => {
-        btn.onclick = () => {
-          document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.lang-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          document.querySelectorAll('.lang-btn').forEach(function (b) { b.classList.remove('active'); });
           btn.classList.add('active');
-          I18n.lang = btn.getAttribute('data-lang');
-          I18n.apply();
+          I18N.lang = btn.getAttribute('data-lang');
+          I18N.apply();
         };
       });
 
-      // Export modal
       const modal = document.getElementById('exportModal');
       const codeOut = document.getElementById('codePreview');
 
-      document.getElementById('btnOpenExport').onclick = () => {
-        codeOut.value = this.exportStandaloneHtml();
+      document.getElementById('btnOpenExport').onclick = function () {
+        codeOut.value = self.exportStandaloneHtml();
         modal.classList.add('open');
       };
-      document.getElementById('btnCloseExport').onclick = () => modal.classList.remove('open');
+      document.getElementById('btnCloseExport').onclick = function () {
+        modal.classList.remove('open');
+      };
 
-      document.getElementById('btnExpHtml').onclick = () => {
-        const html = this.exportStandaloneHtml();
+      document.getElementById('btnExpHtml').onclick = function () {
+        const html = self.exportStandaloneHtml();
         codeOut.value = html;
         triggerDownload(new Blob([html], { type: 'text/html;charset=utf-8' }),
           'SymbolEmojiArt_' + Date.now() + '.html');
       };
-      document.getElementById('btnCopyHtml').onclick = () => {
-        const html = this.exportStandaloneHtml();
+      document.getElementById('btnCopyHtml').onclick = function () {
+        const html = self.exportStandaloneHtml();
         codeOut.value = html;
         codeOut.select();
         if (navigator.clipboard) navigator.clipboard.writeText(html);
-        this.notify(I18n.t('copiedMsg'));
+        self.notify(I18N.t('copiedMsg'));
       };
-      document.getElementById('btnCopyTxt').onclick = () => {
-        const txt = this.exportPlainText();
+      document.getElementById('btnCopyTxt').onclick = function () {
+        const txt = self.exportPlainText();
         codeOut.value = txt;
         codeOut.select();
         if (navigator.clipboard) navigator.clipboard.writeText(txt);
-        this.notify(I18n.t('copiedMsg'));
+        self.notify(I18N.t('copiedMsg'));
       };
-      document.getElementById('btnExpJpg').onclick = () => {
-        const c = this.renderExportCanvas(2);
-        c.toBlob((blob) => triggerDownload(blob, 'SymbolEmojiArt_' + Date.now() + '.jpg'),
-          'image/jpeg', 0.94);
+      document.getElementById('btnExpJpg').onclick = function () {
+        const c = self.renderExportCanvas(2);
+        c.toBlob(function (blob) {
+          triggerDownload(blob, 'SymbolEmojiArt_' + Date.now() + '.jpg');
+        }, 'image/jpeg', 0.94);
       };
-      document.getElementById('btnExpPng').onclick = () => {
-        const c = this.renderExportCanvas(2);
-        c.toBlob((blob) => triggerDownload(blob, 'SymbolEmojiArt_' + Date.now() + '.png'),
-          'image/png');
+      document.getElementById('btnExpPng').onclick = function () {
+        const c = self.renderExportCanvas(2);
+        c.toBlob(function (blob) {
+          triggerDownload(blob, 'SymbolEmojiArt_' + Date.now() + '.png');
+        }, 'image/png');
       };
-      document.getElementById('btnExpPdf').onclick = () => {
-        const c = this.renderExportCanvas(2);
+      document.getElementById('btnExpPdf').onclick = function () {
+        const c = self.renderExportCanvas(2);
         triggerDownload(NativePDFBuilder.fromCanvas(c),
           'SymbolEmojiArt_' + Date.now() + '.pdf');
       };
-      document.getElementById('btnExpVideo').onclick = () => this.exportSymbolVideo();
+      document.getElementById('btnExpVideo').onclick = function () { self.exportSymbolVideo(); };
     },
 
-    /* =========================================================
-     * Video progress UI
-     * ========================================================= */
-    updateVideoProgressUI() {
+    updateVideoProgressUI: function () {
       if (!this.videoEl) return;
       const cur = this.videoEl.currentTime || 0;
       const dur = isFinite(this.videoEl.duration) ? this.videoEl.duration : 1;
@@ -2223,12 +2167,25 @@
   };
 
   /* =========================================================
-   * Boot
+   * 7. Boot
    * ========================================================= */
+  function boot() {
+    try {
+      App.init();
+    } catch (e) {
+      console.error('App init failed:', e);
+      const el = document.getElementById('statusBanner');
+      if (el) {
+        el.textContent = '初始化錯誤：' + (e && e.message ? e.message : e);
+        el.style.display = 'block';
+      }
+    }
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => App.init());
+    document.addEventListener('DOMContentLoaded', boot);
   } else {
-    App.init();
+    boot();
   }
 })();
 </script>
